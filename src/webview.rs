@@ -25,8 +25,8 @@ use webview2_com::{
     TrySuspendCompletedHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler,
     WindowCloseRequestedEventHandler, ZoomFactorChangedEventHandler,
 };
-use windows::core::{Interface, BOOL, HSTRING, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::core::{Interface, BOOL, HRESULT, HSTRING, PCWSTR, PWSTR};
+use windows::Win32::Foundation::{ERROR_BUSY, HWND, RECT};
 use windows::Win32::System::Com::IStream;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 
@@ -348,6 +348,10 @@ pub fn browser_version(env: &ICoreWebView2Environment) -> String {
     }
 }
 
+/// What WebView2 answers while an engine that was cut short (a crash, Task Manager) still holds the
+/// profile. The environment is of no use after that, even once the profile is free.
+const PROFILE_BUSY: HRESULT = ERROR_BUSY.to_hresult();
+
 /// Starts creating a WebView2 controller as a child of `parent`.
 pub fn create_controller(
     env: &ICoreWebView2Environment,
@@ -356,11 +360,15 @@ pub fn create_controller(
     done: impl FnOnce(Result<ICoreWebView2Controller, String>) + 'static,
 ) -> Result<(), String> {
     let handler = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |result, controller| {
+        let busy = matches!(&result, Err(e) if e.code() == PROFILE_BUSY);
         done(match (result, controller) {
             (Ok(()), Some(c)) => Ok(c),
             (Err(e), _) => Err(hresult_message(&e)),
             (Ok(()), None) => Err(tr!("webview2_returned_no_controller").into()),
         });
+        if busy {
+            post(Event::EngineBusy);
+        }
         Ok(())
     }));
     unsafe {

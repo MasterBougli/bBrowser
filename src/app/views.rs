@@ -75,6 +75,7 @@ impl App {
         match attached {
             Ok(view) => {
                 log!("tab {id}: page view created ({})", self.tabs[idx].site());
+                self.engine_busy_tries = 0;
                 if !self.tabs[idx].private {
                     view.watch_page_errors(id);
                     if logging::enabled(Level::Debug) {

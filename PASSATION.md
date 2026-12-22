@@ -52,6 +52,9 @@ Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 - **PiP avec la fenêtre réduite** : l'image devenait noire, car WebView2 cache une page dont la fenêtre est réduite. La page attend maintenant dans la petite fenêtre, hors de vue (`layout_views` dans `src/app/views.rs`), aussi quand bBrowser est fermé vers l'icône.
 - **Mises à jour** : `src/update.rs` et `src/app/updates.rs`. Recherche au démarrage puis toutes les 6 heures, installation au redémarrage. Si c'est impossible, notification Windows et bandeau avec un bouton vers la page de téléchargement, une fois par version. Activé par défaut ; un `config.toml` plus ancien garde `auto_update = false`.
 - **Scripts absents de certaines pages** : une page ouverte sans attendre que ses scripts soient enregistrés venait parfois sans eux (2 fois sur 20), donc avec de l'AV1, des pubs YouTube et les éléments masqués. Elle attend maintenant l'événement `ViewReady` : 40 fois sur 40.
+- **Page absente après un plantage** : si bBrowser redémarre juste après un arrêt brutal, l'ancien moteur tient encore le profil et WebView2 répond « occupé » (0x800700AA). Réessayer avec le même environnement WebView2 ne sert à rien, il reste cassé même quand plus aucun moteur ne tourne : `on_engine_busy` dans `src/app/startup.rs` en crée un neuf. Présent dans la 0.2.0, corrigé après.
+- **PiP du moteur saccadé quand le processeur est saturé** (réglage `pip_full = false`) : une page cachée passait après les autres programmes. Réglé par `--disable-renderer-backgrounding`.
+- **Vraie mise à jour** : une copie 0.1.0 a trouvé la 0.2.0 sur GitHub et l'a installée, avec la bonne empreinte.
 - **Notifications Windows** : vues en vrai.
 
 La première version publiée est la **0.2.0**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
@@ -116,6 +119,12 @@ Sur le second PC (Quadro RTX 6000), les totaux sont plus hauts ; seuls les écar
 | Sans `SkiaGraphite` | environ 27 Mo de moins | gardé, dans `save_memory` |
 | `--enable-low-end-device-mode` | environ 13 Mo de moins | pas gardé, effets sur la qualité inconnus |
 | `--num-raster-threads=1` | rien de plus | |
+| `NetworkServiceInProcess2` : le réseau dans le processus principal du moteur | environ 15 Mo de moins | gardé, dans `save_memory`. Ce processus n'était pas isolé, mais s'il plante, tout le moteur redémarre |
+| `--in-process-gpu` | environ 85 Mo de moins | pas gardé : un quart des images perdues, quatre fois plus de processeur |
+| `--disable-gpu-rasterization` | environ 13 Mo de moins | pas gardé, risque de défilement moins fluide, pas vérifié |
+| Sans `AudioServiceOutOfProcess`, `SpareRendererForSitePerProcess`, `MemoryCacheStrongReference` ou `PartitionAllocLargeThreadCacheSize` ; `--disable-breakpad` ; `--no-maglev` ; `--gpu-rasterization-msaa-sample-count=0` ; lumière d'ambiance de YouTube masquée | rien de net | |
+
+Un même réglage varie de 10 à 20 Mo d'un essai à l'autre : comparer plusieurs copies lancées ensemble, sur au moins deux tours.
 
 YouTube seul occupe la plus grande partie de ce qui reste.
 
@@ -131,6 +140,8 @@ node tools/essais/mesure.mjs "actuel=S:35"
 - `cdp.mjs 9331 "<expression ou fichier.js>"` évalue du code dans la page. Les scripts prêts sont dans `tools/essais/page` : pubs, éléments masqués, playlist.
 - `media.mjs` donne le décodeur vidéo, `total.mjs` le détail de la mémoire.
 - `pip.mjs` vérifie le PiP, fenêtre recouverte puis réduite. `MODE=moteur` et `MODE=icone` font les deux autres cas.
+- `detail.mjs` montre ce qui remplit la mémoire de chaque processus d'une copie ouverte avec `mesure.mjs --garde`.
+- `relance.ps1 -Exe <copie> -Dir <dossier> -How force -Rounds 12` arrête et redémarre aussitôt, puis compte les pages absentes.
 - `decodage.mjs` change de décodeur dans les deux sens avec les boutons des paramètres.
 - `maj.mjs` essaie les mises à jour avec un faux GitHub local ; il lui faut une version debug dans `EXE`. `NOTIF=1` garde une image de la notification.
 - `BBROWSER_ESSAIS` et `PORT_ESSAIS` donnent un autre dossier et un autre port, pour lancer plusieurs copies à la fois.

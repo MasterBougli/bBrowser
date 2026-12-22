@@ -129,6 +129,10 @@ pub enum Event {
     ExtensionChanged(Result<(), String>),
     /// The docked DevTools controller finished being created.
     DevtoolsViewCreated(Result<ICoreWebView2Controller, String>),
+    /// The engine of an earlier run still holds the profile, so no page can be created yet.
+    EngineBusy,
+    /// Time to try again after `EngineBusy`.
+    StartEngine,
     /// The same as `ViewReady`, for the docked DevTools.
     DevtoolsReady,
     /// The hidden WebView that gives the extensions page a profile finished being created.
@@ -591,6 +595,8 @@ struct App {
     import_report: Vec<String>,
     /// How often [`App::restart_for_import`] has looked for our WebView2 profile.
     import_restart_tries: u32,
+    /// How often in a row the engine was found busy.
+    engine_busy_tries: u32,
     /// The passwords page's logins and the key to decrypt them, held only while the page shows.
     saved_logins: Vec<import::login_db::SavedLogin>,
     password_key: Option<import::crypto::Key>,

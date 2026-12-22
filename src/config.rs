@@ -165,14 +165,21 @@ impl Config {
     pub fn browser_args(&self) -> String {
         // msWebOOUI / msPdfOOUI: Edge "mini menu" popups that make no sense in an embedded browser.
         let mut disabled = vec!["msWebOOUI", "msPdfOOUI"];
+        let mut enabled = Vec::new();
         let mut js_flags = Vec::new();
         if self.save_memory {
             // Measured on a YouTube video in 1080p: 70 MB less in the page, for the same processor use.
             js_flags.push("--optimize-for-size");
             // The engine's newer way of drawing pages: about 27 MB less without it, on the same video.
             disabled.push("SkiaGraphite");
+            // The network in the engine's main process rather than one of its own: 15 MB less. The
+            // engine does not sandbox that process, so nothing is lost there.
+            enabled.push("NetworkServiceInProcess2");
         }
-        let mut args = Vec::new();
+        // A hidden page is otherwise served last by the processor. The engine's own picture-in-picture
+        // then froze for a second or so on a busy PC, once the main window was minimized. Hidden
+        // tabs are suspended after a while anyway.
+        let mut args = vec!["--disable-renderer-backgrounding"];
         if self.disable_gpu {
             // Plain --disable-gpu also takes WebGL away, and sites that fingerprint the canvas
             // (Cloudflare's bot check among them) then fail or loop. Allow the software renderer
@@ -186,6 +193,8 @@ impl Config {
         for arg in self.extra_browser_args.split_whitespace() {
             if let Some(features) = arg.strip_prefix("--disable-features=") {
                 disabled.extend(features.split(','));
+            } else if let Some(features) = arg.strip_prefix("--enable-features=") {
+                enabled.extend(features.split(','));
             } else if let Some(flags) = arg.strip_prefix("--js-flags=") {
                 js_flags.extend(flags.split(','));
             } else {
@@ -193,6 +202,9 @@ impl Config {
             }
         }
         let mut all = vec![format!("--disable-features={}", disabled.join(","))];
+        if !enabled.is_empty() {
+            all.push(format!("--enable-features={}", enabled.join(",")));
+        }
         if !js_flags.is_empty() {
             all.push(format!("--js-flags=\"{}\"", js_flags.join(" ")));
         }
@@ -252,9 +264,11 @@ mod tests {
         assert!(args.ends_with("--foo"));
 
         // The engine only reads the last switch of a name.
-        let extra_browser_args = "--disable-features=Mine --js-flags=--trace".into();
+        let extra_browser_args = "--disable-features=Mine --enable-features=Other --js-flags=--trace".into();
         let args = Config { extra_browser_args, ..Config::default() }.browser_args();
         assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,SkiaGraphite,Mine"));
+        assert!(args.contains("--enable-features=NetworkServiceInProcess2,Other"));
+        assert!(args.contains("--disable-renderer-backgrounding"));
         assert!(args.contains("--js-flags=\"--optimize-for-size --trace\""));
 
         // Only the choice of the processor takes videos away from the graphics card.

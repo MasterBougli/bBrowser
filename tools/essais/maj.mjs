@@ -1,9 +1,15 @@
 // EXE=<bBrowser.exe de debug> node maj.mjs : un faux GitHub sur ce PC propose la version 9.0.0 à une copie de test.
 // NOTIF=1 ne fait qu'un cas, fenêtre réduite, et garde une image de la notification Windows.
 // Vérifie l'installation automatique, puis les cas où il faut prévenir. Il faut une version debug : l'autre n'écoute que le vrai GitHub.
-import fs from 'node:fs'; import http from 'node:http'; import crypto from 'node:crypto'; import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import http from 'node:http'; import crypto from 'node:crypto'; import { spawn, execFileSync } from 'node:child_process'; import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { ICI, ROOT } from './commun.mjs';
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Le faux GitHub a son propre fil : lancer cinq copies bloque celui-ci, parfois plus longtemps que les 30 s que bBrowser attend.
+if (!isMainThread) {
+  const { port, body, next, slow } = workerData;
+  http.createServer(async (q, r) => { if (slow) await wait(5000); if (q.url === '/exe') return r.end(next); if (!body) { r.statusCode = 404; return r.end('{}'); } r.end(body); }).listen(port, '127.0.0.1', () => parentPort.postMessage('prêt'));
+  await new Promise(() => {});
+}
 const built = fs.readFileSync(process.env.EXE), digest = 'sha256:' + crypto.createHash('sha256').update(built).digest('hex');
 // La version proposée est la même, avec quelques octets de plus à la fin : on reconnaît ainsi celle qui a été installée.
 const next = Buffer.concat([built, Buffer.from('version 9')]), nextDigest = 'sha256:' + crypto.createHash('sha256').update(next).digest('hex');
@@ -13,8 +19,8 @@ async function run(name, port, { release, readOnly = false, expect, installs = f
   const dir = `${ROOT}/maj-${name}`; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(`${dir}/prog`, { recursive: true }); fs.mkdirSync(`${dir}/data`);
   const exe = `${dir}/prog/bbmaj-${name}.exe`, log = `${dir}/data/bbrowser.log`; fs.writeFileSync(exe, built);
   fs.writeFileSync(`${dir}/data/config.toml`, `tray_icon = ${notif}\n` + 'restore_session = false\nadblock = false\nlanguage = "fr"\n');
-  const server = http.createServer(async (q, r) => { if (notif) await wait(5000); if (q.url === '/exe') return r.end(next); if (!release) { r.statusCode = 404; return r.end('{}'); } r.end(JSON.stringify(release(`http://127.0.0.1:${port}/exe`))); });
-  await new Promise(r => server.listen(port, '127.0.0.1', r));
+  const server = new Worker(new URL(import.meta.url), { workerData: { port, next, slow: notif, body: release && JSON.stringify(release(`http://127.0.0.1:${port}/exe`)) } });
+  await new Promise((r, no) => { server.once('message', r); server.once('error', no); });
   const env = { ...process.env, BBROWSER_DATA: `${dir}/data`, BBROWSER_RELEASES: `http://127.0.0.1:${port}/latest` };
   const text = () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
   const until = async (what, s = 45) => { for (let i = 0; i < s * 4 && !what.test(text()); i++) await wait(250); return what.test(text()); };
@@ -29,7 +35,7 @@ async function run(name, port, { release, readOnly = false, expect, installs = f
     stop(); await wait(1500);
     if (ok && installs) { start(); ok = await until(/installed a staged update; relaunching[\s\S]*starting; data dir/); ok &&= fs.readFileSync(exe).equals(next); await wait(1500); stop(); }
     detail = text().split(/\r?\n/).filter(l => /update/.test(l)).map(l => l.slice(0, 170)).join('\n    ');
-  } finally { stop(); server.close(); if (readOnly) execFileSync('icacls', [`${dir}/prog`.replaceAll('/', '\\'), '/remove:d', user], { stdio: 'ignore' }); }
+  } finally { stop(); await server.terminate(); if (readOnly) execFileSync('icacls', [`${dir}/prog`.replaceAll('/', '\\'), '/remove:d', user], { stdio: 'ignore' }); }
   return `${ok ? 'OK   ' : 'ÉCHEC'} ${name}\n    ${detail}`;
 }
 const release = (sum, assets = true) => url => ({ tag_name: 'v9.0.0', draft: false, assets: assets ? [{ name: 'bBrowser.exe', browser_download_url: url, digest: sum }] : [] });

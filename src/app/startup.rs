@@ -91,6 +91,7 @@ impl App {
             cookies_from: None,
             import_report: Vec::new(),
             import_restart_tries: 0,
+            engine_busy_tries: 0,
             saved_logins: Vec::new(),
             password_key: None,
             password_query: String::new(),
@@ -164,6 +165,9 @@ impl App {
             Event::EnvironmentReady(result) => self.on_environment(result),
             Event::ViewCreated { tab, result, new_window } => self.on_view_created(tab, result, new_window),
             Event::ViewReady(tab) => self.on_view_ready(tab),
+            Event::EngineBusy => self.on_engine_busy(),
+            Event::StartEngine if self.env.is_none() => self.create_environment(),
+            Event::StartEngine => {}
             Event::DevtoolsReady => self.on_devtools_ready(),
             Event::ExtensionsListed(result) => self.on_extensions_listed(result),
             Event::ExtensionInstalled { folder, result } => self.on_extension_installed(folder, result),
@@ -255,6 +259,18 @@ impl App {
         self.forget_engine();
         self.set_status(tr!("webview2_was_restarted"));
         self.create_environment();
+    }
+
+    /// Right after a crash, the engine of the earlier run can take a while to let go of the profile.
+    /// Tries with a new environment until it has, for about half a minute.
+    pub(super) fn on_engine_busy(&mut self) {
+        if self.env.is_none() || self.tabs.iter().any(|t| t.view.is_some()) || self.engine_busy_tries >= 60 {
+            return;
+        }
+        self.engine_busy_tries += 1;
+        log!("the engine of an earlier run still holds the profile; try {}", self.engine_busy_tries);
+        self.forget_engine();
+        slint::Timer::single_shot(Duration::from_millis(500), || post(Event::StartEngine));
     }
 
     /// Lets go of every page and of all that lived in the browser process.
