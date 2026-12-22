@@ -54,7 +54,7 @@ Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 - **Scripts absents de certaines pages** : une page ouverte sans attendre que ses scripts soient enregistrés venait parfois sans eux (2 fois sur 20), donc avec de l'AV1, des pubs YouTube et les éléments masqués. Elle attend maintenant l'événement `ViewReady` : 40 fois sur 40.
 - **Notifications Windows** : vues en vrai.
 
-**Aucune version n'est encore publiée**, donc les mises à jour n'ont rien à trouver. Pour publier : changer `version` dans `Cargo.toml`, puis pousser l'étiquette du même numéro (`v0.2.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+La première version publiée est la **0.2.0**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
