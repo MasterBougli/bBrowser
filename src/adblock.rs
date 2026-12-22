@@ -1,8 +1,7 @@
 //! Domain based request blocking.
 //!
-//! Deliberately simple: a set of domains, matched against the request host and its parent
-//! domains. Each domain becomes a WebView2 request filter, so only matching requests ever reach
-//! our code. For full EasyList-style blocking, install uBlock Origin Lite as an extension.
+//! A set of domains, matched against the request host and its parent domains: the user's own, and a
+//! few well-known ones that hold the fort until `filters` has its lists.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -46,6 +45,8 @@ const BUILTIN: &[&str] = &[
 #[derive(Clone, Debug, Default)]
 pub struct Blocklist {
     domains: BTreeSet<String>,
+    /// The ones from `blocklist.txt`, blocked whatever the filter lists say.
+    users: BTreeSet<String>,
 }
 
 impl Blocklist {
@@ -76,6 +77,7 @@ impl Blocklist {
             let domain = line.split_whitespace().last().unwrap_or("");
             let domain = domain.trim_start_matches("*.").trim_matches('.').to_ascii_lowercase();
             if !domain.is_empty() && domain != "localhost" && domain.contains('.') {
+                self.users.insert(domain.clone());
                 self.domains.insert(domain);
             }
         }
@@ -87,28 +89,29 @@ impl Blocklist {
     }
 
     pub fn is_blocked_host(&self, host: &str) -> bool {
-        let mut h = host.trim_end_matches('.');
-        loop {
-            if self.domains.contains(h) {
-                return true;
-            }
-            match h.split_once('.') {
-                Some((_, parent)) if parent.contains('.') => h = parent,
-                _ => return false,
-            }
-        }
+        contains(&self.domains, host)
     }
 
     pub fn is_blocked_url(&self, url: &str) -> bool {
         crate::url_input::host_of(url).is_some_and(|h| self.is_blocked_host(&h))
     }
 
-    /// WebView2 `AddWebResourceRequestedFilter` URI patterns covering every domain and its subdomains.
-    pub fn filter_patterns(&self) -> Vec<String> {
-        self.domains
-            .iter()
-            .flat_map(|d| [format!("*://{d}/*"), format!("*://*.{d}/*")])
-            .collect()
+    pub fn is_users(&self, url: &str) -> bool {
+        !self.users.is_empty() && crate::url_input::host_of(url).is_some_and(|h| contains(&self.users, &h))
+    }
+}
+
+/// Whether the host or a domain above it is in the list.
+fn contains(domains: &BTreeSet<String>, host: &str) -> bool {
+    let mut h = host.trim_end_matches('.');
+    loop {
+        if domains.contains(h) {
+            return true;
+        }
+        match h.split_once('.') {
+            Some((_, parent)) if parent.contains('.') => h = parent,
+            _ => return false,
+        }
     }
 }
 
@@ -144,9 +147,10 @@ mod tests {
     }
 
     #[test]
-    fn patterns_cover_subdomains() {
-        let mut list = Blocklist::default();
+    fn the_users_domains_are_told_apart() {
+        let mut list = Blocklist::builtin();
         list.add_lines("a.com");
-        assert_eq!(list.filter_patterns(), vec!["*://a.com/*", "*://*.a.com/*"]);
+        assert!(list.is_users("https://x.a.com/1") && list.is_blocked_url("https://x.a.com/1"));
+        assert!(!list.is_users("https://doubleclick.net/"));
     }
 }

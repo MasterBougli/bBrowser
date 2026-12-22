@@ -334,3 +334,15 @@ pub fn shell_open(path: &std::path::Path) {
         ShellExecuteW(None, &HSTRING::from("open"), &target, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
     }
 }
+
+/// Shows the window or takes it off the screen and the taskbar.
+pub fn set_shown(hwnd: HWND, shown: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOW};
+    unsafe {
+        let _ = ShowWindow(hwnd, if shown { SW_SHOW } else { SW_HIDE });
+    }
+}
+
+pub fn is_foreground(hwnd: HWND) -> bool {
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() == hwnd }
+}

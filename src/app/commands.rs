@@ -54,7 +54,7 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     ui.on_restart_to_update(|| ui_post(UiEvent::RestartToUpdate));
     ui.on_check_update(|| ui_post(UiEvent::CheckUpdate));
     ui.on_save_settings(|s| ui_post(UiEvent::SaveSettings(s)));
-    ui.on_set_youtube(|key, on| ui_post(UiEvent::SetYouTube(key.to_string(), on)));
+    ui.on_set_switch(|key, on| ui_post(UiEvent::SetSwitch(key.to_string(), on)));
     ui.on_dismiss_notice(|| ui_post(UiEvent::DismissNotice));
     ui.on_content_geometry_changed(|| ui_post(UiEvent::GeometryChanged));
     ui.on_toggle_devtools(|| ui_post(UiEvent::ToggleDevtools));
@@ -218,7 +218,7 @@ impl App {
                 }
             }
             UiEvent::SaveSettings(s) => self.save_settings(s),
-            UiEvent::SetYouTube(key, on) => self.set_youtube(&key, on),
+            UiEvent::SetSwitch(key, on) => self.set_switch(&key, on),
             UiEvent::RestartToUpdate => {
                 self.restart = true;
                 self.quit("restarting to install the downloaded update");
@@ -237,7 +237,7 @@ impl App {
                 self.ui.window().set_maximized(maximized);
                 self.ui.set_window_maximized(maximized);
             }
-            UiEvent::CloseWindow => self.quit("the window's close button"),
+            UiEvent::CloseWindow => self.close_window(),
             UiEvent::RefreshImport => self.refresh_import(),
             UiEvent::ImportRun { bookmarks, history } => self.run_import(bookmarks, history),
             UiEvent::ImportPasswordsCsv => self.import_passwords_csv(),
@@ -250,6 +250,7 @@ impl App {
             UiEvent::CopyPassword(id) => self.copy_password(id),
             UiEvent::OpenUrlFromOtherInstance(url) => {
                 // A link clicked in another app: the window comes up front, like Chrome's.
+                self.show_window();
                 if let Some(hwnd) = self.hwnd {
                     // Users start LiteBrowser again when they cannot find its window, so this is
                     // where a "vanished" window shows what state it was really in.

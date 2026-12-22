@@ -62,8 +62,8 @@ impl App {
         let env = self.env.clone();
         let attached = match (result, env) {
             (Ok(controller), Some(env)) => {
-                let blocklist = self.cfg.adblock.then(|| self.blocklist.clone());
-                WebView::attach(controller, &env, id, blocklist).map_err(|e| e.message().to_string())
+                let blocker = self.cfg.adblock.then(|| webview::Blocker { domains: self.blocklist.clone(), filters: self.filters.clone() });
+                WebView::attach(controller, &env, id, blocker).map_err(|e| e.message().to_string())
             }
             (Err(e), _) => Err(e),
             (Ok(_), None) => Err(tr!("webview2_environment_closed").into()),
@@ -120,7 +120,7 @@ impl App {
     }
 
     pub(super) fn web_shown(&self) -> bool {
-        self.page() == Page::Web && !self.suggestions_open && !self.minimized
+        self.page() == Page::Web && !self.suggestions_open && !self.minimized && !self.in_tray
     }
 
     /// Shows the active tab's WebView over the page area (or hides it when a Slint page or the
@@ -134,8 +134,14 @@ impl App {
             if i == self.active {
                 trace!("layout: tab {} at {:?}, shown={show}", tab.id, (bounds.left, bounds.top, bounds.right, bounds.bottom));
                 view.set_bounds(bounds);
-                view.set_visible(show);
+                view.set_visible(show || self.shows_in_pip_window(tab.id));
                 active_controller = Some(view.controller.clone());
+            } else if self.shows_in_pip_window(tab.id) {
+                // The player is in the small window but still run by this page, which a hidden page
+                // would slow down. It goes on out of sight instead, beside the window.
+                let width = bounds.right - bounds.left;
+                view.set_bounds(RECT { left: bounds.right + width, right: bounds.right + 2 * width, ..bounds });
+                view.set_visible(true);
             } else {
                 view.set_visible(false);
             }

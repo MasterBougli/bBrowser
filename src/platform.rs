@@ -24,7 +24,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 /// A hidden window class/title used to find a running instance. Also the WM_COPYDATA tag.
-const SINGLETON_CLASS: PCWSTR = windows::core::w!("bBrowser_Singleton");
+/// The name the first instance is found by. A copy started with its own `BBROWSER_DATA` (a test, say)
+/// is a browser of its own and must not hand its pages to the usual one.
+fn singleton_name() -> HSTRING {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    match std::env::var_os("BBROWSER_DATA").filter(|v| !v.is_empty()) {
+        Some(dir) => {
+            let mut hasher = DefaultHasher::new();
+            dir.hash(&mut hasher);
+            HSTRING::from(format!("bBrowser_{:016x}", hasher.finish()))
+        }
+        None => HSTRING::from("bBrowser_Singleton"),
+    }
+}
 pub const WM_COPYDATA_OPEN_URL: usize = 0x4C42; // 'LB'
 
 /// Decrypts a DPAPI blob (CryptUnprotectData) for the current user. Used only for LiteBrowser's
@@ -128,6 +140,12 @@ pub fn make_default_browser(exe: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether Windows lets programs show notifications at all (Settings > System > Notifications).
+pub fn notifications_allowed() -> bool {
+    const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\PushNotifications";
+    reg_value(windows::Win32::System::Registry::HKEY_CURRENT_USER, KEY, "ToastEnabled") != "0"
+}
+
 /// A REG_SZ or REG_DWORD value as text; empty when it is missing.
 fn reg_value(root: windows::Win32::System::Registry::HKEY, subkey: &str, name: &str) -> String {
     use windows::Win32::System::Registry::{RegGetValueW, REG_DWORD, REG_VALUE_TYPE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
@@ -192,7 +210,7 @@ impl Drop for SingleInstance {
 /// returns `Err(())` after handing it `url_to_open` (so clicking a link opens a tab there).
 pub fn acquire_single_instance(url_to_open: Option<&str>) -> Result<SingleInstance, ()> {
     unsafe {
-        let name = HSTRING::from("Local\\bBrowser_SingleInstance");
+        let name = HSTRING::from(format!("Local\\{}", singleton_name()));
         let handle = match CreateMutexW(None, true, &name) {
             Ok(h) => h,
             Err(_) => return Err(()), // treat as "cannot be sure" → let caller decide (it starts normally)
@@ -209,7 +227,7 @@ pub fn acquire_single_instance(url_to_open: Option<&str>) -> Result<SingleInstan
 
 fn send_to_existing(url: Option<&str>) {
     unsafe {
-        let Ok(hwnd) = FindWindowW(SINGLETON_CLASS, PCWSTR::null()) else { return };
+        let Ok(hwnd) = FindWindowW(&singleton_name(), PCWSTR::null()) else { return };
         if hwnd.0.is_null() {
             return;
         }
@@ -443,17 +461,18 @@ pub fn create_singleton_window(on_url: impl Fn(String) + 'static) {
             CreateWindowExW, RegisterClassW, HMENU, WINDOW_EX_STYLE, WNDCLASSW, WS_POPUP,
         };
         let hinstance = GetModuleHandleW(PCWSTR::null()).map(|h| h.into()).unwrap_or_default();
+        let name = singleton_name();
         let class = WNDCLASSW {
             lpfnWndProc: Some(singleton_proc),
             hInstance: hinstance,
-            lpszClassName: SINGLETON_CLASS,
+            lpszClassName: PCWSTR(name.as_ptr()),
             ..Default::default()
         };
         RegisterClassW(&class);
         // A hidden (never shown) top-level window, so FindWindowW can locate it by class.
         if let Ok(hwnd) = CreateWindowExW(
             WINDOW_EX_STYLE::default(),
-            SINGLETON_CLASS,
+            &name,
             PCWSTR::null(),
             WS_POPUP,
             0,

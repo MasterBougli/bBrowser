@@ -114,15 +114,21 @@ pub struct ImportData {
     pub errors: Vec<String>,
 }
 
+/// One icon per site. `list` gives (page URL, icon id), the best size first, and `image` the bytes of
+/// an id: read together, a long history would drag the same images along thousands of times.
 /// Icons are cosmetic: a missing or unreadable icon database must not turn the import into an
 /// error, so failures just yield no icons.
-fn read_icons(src: &Path, scratch: &Path, name: &str, sql: &str) -> Vec<(String, Vec<u8>)> {
+fn read_icons(src: &Path, scratch: &Path, name: &str, list: &str, image: &str) -> Vec<(String, Vec<u8>)> {
     let Ok(db) = copy_db(src, scratch, name) else { return Vec::new() };
     let Ok(conn) = open_db(&db) else { return Vec::new() };
-    let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
-    stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-        .map(|rows| rows.filter_map(Result::ok).collect())
-        .unwrap_or_default()
+    let (Ok(mut list), Ok(mut image)) = (conn.prepare(list), conn.prepare(image)) else { return Vec::new() };
+    let Ok(rows) = list.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))) else { return Vec::new() };
+    let mut sites = std::collections::HashSet::new();
+    let best: Vec<_> = rows
+        .filter_map(Result::ok)
+        .filter(|(url, _)| crate::url_input::host_of(url).is_some_and(|host| sites.insert(host)))
+        .collect();
+    best.into_iter().filter_map(|(url, id)| Some((url, image.query_row([id], |row| row.get(0)).ok()?))).collect()
 }
 
 #[derive(Clone, Copy, Debug, Default)]

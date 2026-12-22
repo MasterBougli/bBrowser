@@ -181,7 +181,7 @@ mod tests {
         assert_eq!(url("rust slint"), "https://www.google.com/search?q=rust+slint");
         assert_eq!(url("hello"), "https://www.google.com/search?q=hello");
         assert_eq!(url("1.5"), "https://www.google.com/search?q=1.5");
-        assert_eq!(url("Mémoire"), "https://www.google.com/search?q=%E8%A8%98%E6%86%B6%E9%AB%94");
+        assert_eq!(url("Mémoire"), "https://www.google.com/search?q=M%C3%A9moire");
         assert_eq!(url("what is a.b c"), "https://www.google.com/search?q=what+is+a.b+c");
     }
 

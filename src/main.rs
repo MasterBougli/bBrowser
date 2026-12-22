@@ -7,6 +7,10 @@ mod adblock;
 mod config;
 mod crx;
 mod devtools;
+#[cfg(windows)]
+mod filters;
+#[cfg(windows)]
+mod pip_window;
 mod i18n;
 mod import;
 mod logging;
@@ -31,6 +35,8 @@ mod net;
 mod platform;
 #[cfg(windows)]
 mod webview;
+#[cfg(windows)]
+mod tray;
 #[cfg(windows)]
 mod win;
 

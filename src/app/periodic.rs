@@ -11,6 +11,8 @@ impl App {
             log!("no tick for {} s (UI thread busy, a menu open, or the PC asleep)", (now - self.last_tick_ms) / 1000);
         }
         self.last_tick_ms = now;
+        self.update_filters_if_due();
+        self.drop_orphan_pip_window(None);
         if let Some(hwnd) = self.hwnd {
             let state = win::window_state(hwnd);
             if state != self.logged_window_state {

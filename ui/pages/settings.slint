@@ -4,7 +4,7 @@ import { T } from "text.slint";
 import { LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
 import { Card, Divider, PageColumn, PageHeader, PillButton, SectionTitle, SettingRow, Toggle } from "../controls.slint";
 import { Theme } from "../theme.slint";
-import { DockSide, LanguageData, Page, SettingsData, SwitchData } from "../types.slint";
+import { DockSide, LanguageData, Page, SettingsData, SwitchGroupData } from "../types.slint";
 
 export component SettingsPage inherits Rectangle {
     in property <string> app-version;
@@ -20,8 +20,8 @@ export component SettingsPage inherits Rectangle {
     callback save-settings(SettingsData);
     in property <SettingsData> settings;
     in property <[LanguageData]> languages;
-    in property <[SwitchData]> youtube-switches;
-    callback set-youtube(string, bool);
+    in property <[SwitchGroupData]> switch-groups;
+    callback set-switch(string, bool);
     callback show-page(Page);
     in property <bool> update-checking;
     in property <string> update-downloaded;
@@ -288,18 +288,21 @@ export component SettingsPage inherits Rectangle {
                     }
                 }
 
-                SectionTitle {
-                    text: "YouTube";
-                }
+                for g in root.switch-groups: VerticalLayout {
+                    spacing: 12px;
+                    SectionTitle {
+                        text: g.title;
+                    }
 
-                Card {
-                    VerticalLayout {
-                        for s in root.youtube-switches: SettingRow {
-                            label: s.label;
-                            Toggle {
-                                checked: s.on;
-                                toggled => {
-                                    root.set-youtube(s.key, self.checked);
+                    Card {
+                        VerticalLayout {
+                            for s in g.switches: SettingRow {
+                                label: s.label;
+                                Toggle {
+                                    checked: s.on;
+                                    toggled => {
+                                        root.set-switch(s.key, self.checked);
+                                    }
                                 }
                             }
                         }

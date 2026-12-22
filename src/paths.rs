@@ -37,6 +37,11 @@ impl Paths {
     pub fn zoom(&self) -> PathBuf {
         self.root.join("zoom.json")
     }
+    /// The ad blocker's compiled lists.
+    pub fn filters(&self) -> PathBuf {
+        self.root.join("filters")
+    }
+
     pub fn blocklist(&self) -> PathBuf {
         self.root.join("blocklist.txt")
     }

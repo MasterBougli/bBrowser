@@ -41,6 +41,7 @@ mod commands;
 mod devtools_pane;
 mod downloads;
 mod extensions;
+mod filter_lists;
 mod history;
 mod import_opera;
 mod import_page;
@@ -54,12 +55,13 @@ mod pip;
 mod refresh;
 mod settings;
 mod startup;
+mod switches;
 mod tab_menu;
+mod tray_icon;
 mod tab_list;
 mod updates;
 mod views;
 
-use bookmarks::*;
 use commands::*;
 use import_opera::*;
 use import_page::*;
@@ -131,6 +133,10 @@ pub enum Event {
     CookiesImported { stored: usize },
     /// What the page answered to a picture-in-picture request.
     Pip { tab: TabId, result: String },
+    Tray(crate::tray::TrayEvent),
+    FiltersUpdated(Result<(), String>),
+    PipViewCreated { result: Result<ICoreWebView2Controller, String>, request: NewWindowRequest },
+    PipWindow(crate::pip_window::PipEvent),
     /// The background update check moved on.
     Update(UpdateStep),
     /// Windows asked to paint a part of the window that something had covered.
@@ -199,7 +205,7 @@ pub enum UiEvent {
     /// The settings page's 檢查更新.
     CheckUpdate,
     SaveSettings(SettingsData),
-    SetYouTube(String, bool),
+    SetSwitch(String, bool),
     DismissNotice,
     GeometryChanged,
     TabContextMenu(usize),
@@ -505,6 +511,12 @@ struct App {
     init_attempts: u32,
     env: Option<ICoreWebView2Environment>,
     blocklist: Rc<Blocklist>,
+    filters: Rc<crate::filters::Filters>,
+    /// When the age of the filter lists was last looked at.
+    filters_checked_ms: Option<u64>,
+    /// The tab whose page was just told to open the full picture-in-picture window.
+    pip_asked: Option<TabId>,
+    pip_window: Option<pip::FullPip>,
     tabs: Vec<Tab>,
     active: usize,
     next_id: TabId,
@@ -523,6 +535,10 @@ struct App {
     last_history_save_ms: u64,
     session_dirty: bool,
     minimized: bool,
+    /// The window is closed; only the icon near the clock is left.
+    in_tray: bool,
+    /// The download the last notification was about.
+    notified_download: Option<PathBuf>,
     /// The active page asked for full screen (a video player).
     page_fullscreen: bool,
     /// The user pressed F11.

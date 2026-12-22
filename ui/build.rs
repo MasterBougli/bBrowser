@@ -1,21 +1,17 @@
 //! Compiles the `.slint` files. Their texts are `T.some-key`; the `T` global is generated here from
-//! the keys they use, with French as the default, so a text is only ever written in `lang/*.toml`.
+//! the keys they use and filled in by Rust as it starts, so a text is only ever written in
+//! `lang/*.toml`, and changing one does not compile the interface again.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 fn main() {
-    let texts: BTreeMap<String, String> =
-        toml::from_str(&std::fs::read_to_string("../lang/fr.toml").expect("lang/fr.toml")).expect("lang/fr.toml");
-    println!("cargo:rerun-if-changed=../lang/fr.toml");
-
     let mut keys = BTreeSet::new();
     collect_keys(Path::new("."), &mut keys);
     let mut slint = String::from("export global T {\n");
     let mut rust = String::from("/// Puts every text of the interface in the language `text` gives them in.\npub fn set_texts(t: &T<'_>, text: impl Fn(&'static str) -> &'static str) {\n");
     for key in keys {
-        let default = texts.get(&key).unwrap_or_else(|| panic!("T.{key} is used in a .slint file but {key} is not in lang/fr.toml"));
-        slint += &format!("    in property <string> {key}: {default:?};\n");
+        slint += &format!("    in property <string> {key};\n");
         rust += &format!("    t.set_{key}(text({key:?}).into());\n");
     }
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());

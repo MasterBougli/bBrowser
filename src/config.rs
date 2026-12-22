@@ -58,10 +58,21 @@ pub struct Config {
     pub dark_mode: bool,
     /// Extra Chromium command-line switches for WebView2. Needs a restart.
     pub extra_browser_args: String,
+    /// Trade a little page speed for memory. Applies when bBrowser starts.
+    pub save_memory: bool,
     /// How much goes into bbrowser.log: "info", "debug" or "trace".
     pub log_level: String,
     /// Language of the interface: "auto" for the one Windows is in, or the name of a file in `lang`.
     pub language: String,
+    /// Show an icon near the clock.
+    pub tray_icon: bool,
+    /// The close button leaves bBrowser running behind that icon.
+    pub close_to_tray: bool,
+    /// Tell when a download ends while another window is in front.
+    pub notifications: bool,
+    /// Picture-in-picture with the site's whole player rather than the picture alone.
+    pub pip_full: bool,
+    pub pip_place: Option<crate::pip_window::Place>,
     pub youtube: crate::youtube::YouTube,
 }
 
@@ -87,8 +98,14 @@ impl Default for Config {
             show_bookmarks_bar: true,
             dark_mode: true,
             extra_browser_args: String::new(),
+            save_memory: true,
             log_level: "info".into(),
             language: "auto".into(),
+            tray_icon: true,
+            close_to_tray: false,
+            notifications: true,
+            pip_full: true,
+            pip_place: None,
             youtube: Default::default(),
         }
     }
@@ -136,18 +153,35 @@ impl Config {
     /// Command line switches handed to the WebView2 browser process.
     pub fn browser_args(&self) -> String {
         // msWebOOUI / msPdfOOUI: Edge "mini menu" popups that make no sense in an embedded browser.
-        let mut args = vec!["--disable-features=msWebOOUI,msPdfOOUI".to_string()];
+        let mut disabled = vec!["msWebOOUI", "msPdfOOUI"];
+        let mut js_flags = Vec::new();
+        if self.save_memory {
+            // Measured on a YouTube video in 1080p: 70 MB less in the page, for the same processor use.
+            js_flags.push("--optimize-for-size");
+        }
+        let mut args = Vec::new();
         if self.disable_gpu {
             // Plain --disable-gpu also takes WebGL away, and sites that fingerprint the canvas
             // (Cloudflare's bot check among them) then fail or loop. Allow the software renderer
             // so WebGL keeps working without a GPU process.
-            args.push("--disable-gpu --enable-unsafe-swiftshader".into());
+            args.push("--disable-gpu --enable-unsafe-swiftshader");
         }
-        let extra = self.extra_browser_args.trim();
-        if !extra.is_empty() {
-            args.push(extra.to_string());
+        // The engine only listens to the last switch of a name, so the user's are added to ours.
+        for arg in self.extra_browser_args.split_whitespace() {
+            if let Some(features) = arg.strip_prefix("--disable-features=") {
+                disabled.extend(features.split(','));
+            } else if let Some(flags) = arg.strip_prefix("--js-flags=") {
+                js_flags.extend(flags.split(','));
+            } else {
+                args.push(arg);
+            }
         }
-        args.join(" ")
+        let mut all = vec![format!("--disable-features={}", disabled.join(","))];
+        if !js_flags.is_empty() {
+            all.push(format!("--js-flags=\"{}\"", js_flags.join(" ")));
+        }
+        all.extend(args.into_iter().map(str::to_string));
+        all.join(" ")
     }
 }
 
@@ -200,6 +234,12 @@ mod tests {
         let args = cfg.browser_args();
         assert!(!args.contains("--disable-gpu"));
         assert!(args.ends_with("--foo"));
+
+        // The engine only reads the last switch of a name.
+        let extra_browser_args = "--disable-features=Mine --js-flags=--trace".into();
+        let args = Config { extra_browser_args, ..Config::default() }.browser_args();
+        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,Mine"));
+        assert!(args.contains("--js-flags=\"--optimize-for-size --trace\""));
 
         // Disabling the GPU must keep software WebGL available.
         let cfg = Config { disable_gpu: true, ..Config::default() };

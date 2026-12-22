@@ -1,0 +1,162 @@
+// Puts the page's main video in the small window, or takes it back. The main video is the one
+// playing, or the largest. Answers "on", "off", "none" (no video), "plain: why" (the full window is
+// refused: ask again for the plain one) or "error: why".
+//
+// The full window takes the site's whole player: subtitles, buttons and all. The plain one is the
+// engine's own, with the picture only.
+const full = window.documentPictureInPicture;
+if (full?.window) { full.window.close(); return 'off'; }
+if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'off'; }
+
+const videos = [];
+const walk = root => {
+  videos.push(...root.querySelectorAll('video'));
+  for (const e of root.querySelectorAll('*')) {
+    if (e.shadowRoot) walk(e.shadowRoot);
+    if (e.tagName === 'IFRAME') { try { if (e.contentDocument) walk(e.contentDocument); } catch {} }
+  }
+};
+walk(document);
+const score = v => v.clientWidth * v.clientHeight + (v.paused ? 0 : 1e9);
+const video = videos.filter(v => v.readyState > 0).sort((a, b) => score(b) - score(a))[0];
+if (!video) return 'none';
+
+if (options.full && full && video.getRootNode() === document) {
+  try {
+    await openFullWindow(video);
+    return 'on';
+  } catch (e) { return `plain: ${e.name} ${e.message}`; }
+}
+try {
+  video.disablePictureInPicture = false;
+  await video.requestPictureInPicture();
+  return 'on';
+} catch (e) { return `error: ${e.name} ${e.message}`; }
+
+// The site's player around the video: the largest parent that is no bigger than the video.
+function playerOf(video) {
+  const known = video.closest('.html5-video-player');
+  if (known) return known;
+  const box = video.getBoundingClientRect();
+  let player = video;
+  for (let e = video.parentElement; e && e !== document.body; e = e.parentElement) {
+    const b = e.getBoundingClientRect();
+    if (b.width > box.width * 1.02 + 4 || b.height > box.height * 1.02 + 4) break;
+    if (b.width && b.height) player = e;
+  }
+  return player;
+}
+
+async function openFullWindow(video) {
+  const player = playerOf(video);
+  const ratio = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
+  const pip = await full.requestWindow({ width: 480, height: Math.round(480 / ratio) });
+  const doc = pip.document;
+  dress(doc, pip);
+
+  // A marker keeps the player's place in the page.
+  const place = document.createComment('bbrowser-pip');
+  player.before(place);
+  const style = player.getAttribute('style');
+  const controls = video.controls;
+  if (player === video) video.controls = true;
+  const slot = doc.createElement('div');
+  slot.className = 'bb-slot';
+  doc.body.append(slot, bar(doc, pip));
+  // What is between the player and its video may have no size of its own.
+  const between = [];
+  for (let e = video.parentElement; player.contains(e) && e !== player; e = e.parentElement) between.push(e);
+  between.forEach(e => e.classList.add('bb-between'));
+  slot.append(player);
+  doc.addEventListener('keydown', e => keys(e, video, player, pip));
+
+  const fit = () => window.dispatchEvent(new Event('resize'));
+  pip.addEventListener('resize', fit);
+  pip.addEventListener('pagehide', () => {
+    if (style === null) player.removeAttribute('style'); else player.setAttribute('style', style);
+    between.forEach(e => e.classList.remove('bb-between'));
+    video.controls = controls;
+    if (place.isConnected) place.replaceWith(player);
+    fit();
+  }, { once: true });
+  fit();
+}
+
+// The page's own styles, so the player looks the same, then ours.
+function dress(doc, pip) {
+  for (const [from, to] of [[document.documentElement, doc.documentElement], [document.body, doc.body]]) {
+    for (const { name, value } of from.attributes) if (name !== 'style') to.setAttribute(name, value);
+  }
+  // Built sheets rather than <style> elements, which some sites' security policy refuses.
+  const add = (css, media = '') => {
+    const sheet = new pip.CSSStyleSheet({ media });
+    sheet.replaceSync(css);
+    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+  };
+  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+    try {
+      add([...sheet.cssRules].map(r => r.cssText).join('\n'), sheet.media.mediaText);
+    } catch {
+      // Another site's file, which may be used but not read.
+      if (!sheet.href) continue;
+      const link = doc.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = sheet.href;
+      link.media = sheet.media.mediaText;
+      doc.head.append(link);
+    }
+  }
+  add(`
+    html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important; min-width: 0 !important; overflow: hidden !important; background: #000 !important; }
+    .bb-slot { position: fixed; inset: 0; }
+    .bb-slot > *, .bb-between { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; transform: none !important; }
+    .bb-slot video { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; object-fit: contain !important; }
+    .bb-bar { position: fixed; inset: 0 0 auto; height: 34px; padding: 0 4px; display: flex; align-items: center; justify-content: flex-end; gap: 2px;
+      background: linear-gradient(#000b, #0000); opacity: 0; transition: opacity .15s; z-index: 2147483647; app-region: drag; cursor: move; }
+    html:hover .bb-bar { opacity: 1; }
+    .bb-bar button { all: unset; app-region: no-drag; width: 30px; height: 26px; border-radius: 6px; cursor: pointer; display: grid; place-items: center; }
+    .bb-bar button:hover { background: #fff3; }
+    .bb-bar svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }`);
+}
+
+// The strip that moves the window, with "back to the tab" and "close".
+function bar(doc, pip) {
+  const bar = doc.createElement('div');
+  bar.className = 'bb-bar';
+  const button = (label, lines, action) => {
+    const b = doc.createElement('button');
+    b.title = label;
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', lines);
+    svg.append(path);
+    b.append(svg);
+    b.addEventListener('click', action);
+    bar.append(b);
+  };
+  button(options.back, 'M2 6V3h12v10H9M7 9H2m0 0 2.5-2.5M2 9l2.5 2.5', () => {
+    pip.chrome?.webview?.postMessage('pip-back');
+    pip.close();
+  });
+  button(options.close, 'M4 4l8 8M12 4l-8 8', () => pip.close());
+  return bar;
+}
+
+// The usual keys, unless the site's player has already used them.
+function keys(e, video, player, pip) {
+  if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+  const actions = {
+    ' ': () => video.paused ? video.play() : video.pause(),
+    k: () => video.paused ? video.play() : video.pause(),
+    ArrowLeft: () => { video.currentTime -= 5; },
+    ArrowRight: () => { video.currentTime += 5; },
+    ArrowUp: () => { video.volume = Math.min(1, video.volume + 0.05); },
+    ArrowDown: () => { video.volume = Math.max(0, video.volume - 0.05); },
+    m: () => { video.muted = !video.muted; },
+    c: () => player.querySelector?.('.ytp-subtitles-button')?.click(),
+    Escape: () => pip.close(),
+  };
+  const action = actions[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (action) { e.preventDefault(); action(); }
+}

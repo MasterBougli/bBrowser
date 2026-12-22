@@ -57,6 +57,7 @@ impl App {
             }
             EngineEvent::NavigationStarting => {
                 debug!("tab {id}: navigation starting");
+                self.close_pip_window(id);
                 self.tabs[idx].loading = true;
                 // The new document starts without the old one's typing.
                 self.tabs[idx].unsaved = false;
@@ -66,6 +67,7 @@ impl App {
                 }
             }
             EngineEvent::NavigationCompleted(error) => {
+                self.drop_orphan_pip_window(Some(id));
                 match error {
                     Some(error) => log!("tab {id}: page failed to load ({}): {error}", self.tabs[idx].site()),
                     None => debug!("tab {id}: page loaded ({})", self.tabs[idx].site()),
@@ -198,6 +200,9 @@ impl App {
 
     pub(super) fn on_new_window(&mut self, opener_idx: usize, req: NewWindowRequest) {
         let opener = self.tabs[opener_idx].id;
+        if self.is_pip_window(opener, &req) {
+            return self.open_pip_window(opener, req);
+        }
         let lazy_url = !req.uri.is_empty() && req.uri != "about:blank";
         if req.background && lazy_url {
             // Ctrl/middle click: a discarded tab that loads when first opened. Costs no memory.

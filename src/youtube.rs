@@ -1,5 +1,5 @@
 //! What bBrowser adds to YouTube: no ads, the parts the user does not want hidden, playlists played
-//! backwards. Everything is one script, built here from `assets/youtube` with only what is on.
+//! backwards, video decoded by the graphics card. Everything is one script, built here from `assets/youtube` with only what is on.
 
 use serde::{Deserialize, Serialize};
 
@@ -14,11 +14,13 @@ pub struct YouTube {
     pub autoplay_off: bool,
     /// Offer to play playlists backwards.
     pub reverse_playlists: bool,
+    /// Turn down the video format the graphics card cannot decode: far less memory and processor.
+    pub hardware_video: bool,
 }
 
 impl Default for YouTube {
     fn default() -> Self {
-        Self { hide: Vec::new(), autoplay_off: false, reverse_playlists: true }
+        Self { hide: Vec::new(), autoplay_off: false, reverse_playlists: true, hardware_video: true }
     }
 }
 
@@ -36,7 +38,7 @@ const PARTS: [Part; 13] = [
         css: r#"ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], grid-shelf-view-model:has(a[href^="/shorts/"]),
             ytd-video-renderer:has(a[href^="/shorts/"]), ytd-rich-item-renderer:has(a[href^="/shorts/"]),
             yt-lockup-view-model:has(a[href^="/shorts/"]), ytd-guide-entry-renderer:has(a[title="Shorts"]),
-            ytd-mini-guide-entry-renderer:has(a[title="Shorts"]), yt-tab-shape[tab-title="Shorts"]"#,
+            ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]), yt-tab-shape[tab-title="Shorts"]"#,
     },
     Part { key: "home", label: || tr!("youtube_home"), css: r#"ytd-browse[page-subtype="home"] ytd-rich-grid-renderer"# },
     Part { key: "related", label: || tr!("youtube_related"), css: "ytd-watch-flexy #related" },
@@ -79,11 +81,13 @@ const PARTS: [Part; 13] = [
 
 const AUTOPLAY: &str = "autoplay";
 const REVERSE: &str = "reverse";
+const HARDWARE: &str = "hardware";
 
 impl YouTube {
     /// Every switch of the settings page as (key, label, on).
     pub fn switches(&self) -> Vec<(&'static str, &'static str, bool)> {
         let mut all = vec![
+            (HARDWARE, tr!("youtube_hardware"), self.hardware_video),
             (REVERSE, tr!("youtube_reverse"), self.reverse_playlists),
             (AUTOPLAY, tr!("youtube_autoplay_off"), self.autoplay_off),
         ];
@@ -93,6 +97,7 @@ impl YouTube {
 
     pub fn set(&mut self, key: &str, on: bool) {
         match key {
+            HARDWARE => self.hardware_video = on,
             REVERSE => self.reverse_playlists = on,
             AUTOPLAY => self.autoplay_off = on,
             _ => {
@@ -118,6 +123,9 @@ impl YouTube {
     pub fn startup_script(&self, block_ads: bool) -> String {
         let mut script = String::from("(options => {\n");
         script += include_str!("../assets/youtube/start.js");
+        if self.hardware_video {
+            script += include_str!("../assets/youtube/hardware.js");
+        }
         if block_ads {
             script += include_str!("../assets/youtube/ads.js");
         }

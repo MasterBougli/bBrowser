@@ -10,10 +10,24 @@ L'interface est native ([Slint](https://slint.dev)) et les pages sont affichées
 
 - **Mémoire maîtrisée** : les onglets inactifs sont gelés, puis déchargés selon une limite que tu choisis. La consommation est affichée en permanence.
 - **Import d'Opera GX** : favoris, accès rapide, historique, mots de passe, sessions, données de sites, onglets ouverts et saisie automatique.
-- **Vidéo en PiP** : bouton dans la barre d'outils ou Alt+P.
-- **Blocage des publicités et des traqueurs**, par liste de domaines.
+- **Vidéo en PiP avec sous-titres et boutons** : la petite fenêtre reprend tout le lecteur du site et reste au premier plan. Bouton dans la barre d'outils ou Alt+P.
+- **Anti-pub intégré**, sans extension : les listes et les scripts d'uBlock Origin, exécutés par un moteur en Rust.
+- **YouTube à ta façon** : masque les Shorts, le chat, les écrans de fin… et lis une playlist à l'envers.
+- **Icône près de l'horloge** et notifications Windows des sites et des téléchargements.
+- **Plusieurs langues** : un fichier par langue dans [`lang`](lang), modifiable avec un simple éditeur de texte.
 - **Extensions** du Chrome Web Store et des modules Edge.
 - Onglets épinglés et privés, historique, favoris avec dossiers, gestionnaire de mots de passe, mode sombre.
+
+## Mémoire avec une vidéo YouTube
+
+Même vidéo 1080p à 60 images par seconde, mémoire privée de tous les processus additionnée, sur un PC avec une GTX 1060 :
+
+| Version | Mémoire |
+|---|---|
+| Avant optimisation | environ 800 Mo |
+| Maintenant | environ 520 Mo |
+
+L'essentiel du gain vient du format vidéo. YouTube envoie de l'AV1, que les cartes graphiques d'avant 2020 ne savent pas décoder : le processeur s'en charge et garde beaucoup d'images en mémoire. bBrowser demande alors du VP9, décodé par la carte. En échange, la vidéo consomme un peu plus de connexion. Le réglage se trouve dans les options YouTube.
 
 ## Installation
 
@@ -56,13 +70,27 @@ Les données sont stockées dans `%LOCALAPPDATA%\bBrowser`. Pour une version por
 
 ## Limites connues
 
-- L'import d'Opera GX est écrit mais n'a pas encore été testé sur un vrai profil.
+- L'import d'Opera GX peut demander une minute sur un gros profil, sans fenêtre visible pendant une partie du temps.
 - Les boutons d'extensions n'apparaissent pas dans la barre d'outils, une limite de WebView2.
-- Le bloqueur filtre par domaine. Il n'arrête pas les publicités vidéo de YouTube.
+- L'anti-pub n'a pas encore toutes les fonctions d'uBlock Origin : pas de sélecteur d'élément ni de listes au choix.
 - La mémoire utilisée dépend surtout des pages ouvertes : un site lourd le reste dans tous les navigateurs.
+
+## Mettre à jour les scripts d'uBlock Origin
+
+Les listes se téléchargent toutes seules, tous les 4 jours. Les scripts qu'elles utilisent sont dans `assets/filters/scriptlets.json`, à refaire de temps en temps depuis un dossier d'uBlock Origin :
+
+```powershell
+node tools/scriptlets.mjs <dossier-ublock-origin>
+```
 
 ## Origine et licence
 
-bBrowser est dérivé de [LiteBrowser](https://github.com/linzeyan/LiteBrowser) de linzeyan, dont il reprend l'architecture, la gestion des onglets et l'interface d'origine. Principales différences : import d'Opera GX, PiP, interface en français, port de débogage fermé par défaut.
+bBrowser est dérivé de [LiteBrowser](https://github.com/linzeyan/LiteBrowser) de linzeyan, dont il reprend l'architecture, la gestion des onglets et l'interface d'origine. Principales différences : import d'Opera GX, PiP, interface en français, anti-pub d'uBlock Origin, réglages YouTube, port de débogage fermé par défaut.
+
+L'anti-pub repose sur :
+
+- [uBlock Origin](https://github.com/gorhill/uBlock) de Raymond Hill et ses contributeurs (GPL-3.0) : listes, scripts et fichiers de remplacement ;
+- [EasyList et EasyPrivacy](https://easylist.to) (GPL-3.0 ou CC BY-SA 3.0) ;
+- [adblock-rust](https://github.com/brave/adblock-rust) de Brave (MPL-2.0), le moteur de filtrage.
 
 Distribué sous licence [GPL-3.0](LICENSE), comme le projet d'origine.

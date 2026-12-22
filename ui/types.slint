@@ -88,6 +88,12 @@ export struct SwitchData {
     on: bool,
 }
 
+// A titled card of switches. Rust fills these, so a new switch needs nothing here.
+export struct SwitchGroupData {
+    title: string,
+    switches: [SwitchData],
+}
+
 export struct LanguageData {
     code: string,
     name: string,

@@ -116,14 +116,32 @@ mod tests {
                 if path.is_dir() {
                     visit(&path, french);
                 } else if !path.ends_with("i18n.rs") {
-                    let code = std::fs::read_to_string(&path).unwrap();
-                    for key in code.split("tr!(\"").skip(1).filter_map(|p| p.split('"').next()) {
-                        assert!(french.contains_key(key), "{}: {key} is not in fr.toml", path.display());
+                    let code = std::fs::read_to_string(&path).unwrap().replace("include_str!", "");
+                    for (key, rest) in code.split("tr!(\"").skip(1).filter_map(|p| p.split_once('"')) {
+                        let text = french.get(key).unwrap_or_else(|| panic!("{}: {key} is not in fr.toml", path.display()));
+                        let values: String = rest.chars().take(300).collect();
+                        for name in placeholders(text) {
+                            assert!(values.contains(&format!("{name} =")), "{}: {key} is not given {name}", path.display());
+                        }
                     }
                 }
             }
         }
         visit(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &built_in().next().unwrap().1);
+    }
+
+    #[test]
+    fn every_key_in_the_interface_exists() {
+        let french = built_in().next().unwrap().1;
+        let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+        for file in [ui.clone(), ui.join("pages")].iter().flat_map(|d| std::fs::read_dir(d).unwrap().flatten()).map(|e| e.path()) {
+            if file.extension().is_some_and(|e| e == "slint") {
+                for key in std::fs::read_to_string(&file).unwrap().split(" T.").skip(1) {
+                    let key: String = key.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+                    assert!(french.contains_key(&key.replace('-', "_")), "{}: {key} is not in fr.toml", file.display());
+                }
+            }
+        }
     }
 
     #[test]

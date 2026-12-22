@@ -45,6 +45,10 @@ impl App {
         let favicons = FaviconCache::new(paths.root.join("favicons"));
         let mut app = Self {
             blocklist: Rc::new(Blocklist::load(&paths.blocklist())),
+            filters: Rc::new(crate::filters::Filters::load(&paths.filters())),
+            filters_checked_ms: None,
+            pip_asked: None,
+            pip_window: None,
             bookmarks: Bookmarks::load(&paths.bookmarks()),
             history: History::load(&paths.history()),
             zoom: ZoomLevels::load(&paths.zoom()),
@@ -70,6 +74,8 @@ impl App {
             last_history_save_ms: 0,
             session_dirty: false,
             minimized: false,
+            in_tray: false,
+            notified_download: None,
             page_fullscreen: false,
             user_fullscreen: false,
             forget_session: false,
@@ -134,7 +140,8 @@ impl App {
         app.reorder_pinned_first();
         let active = session.active.min(app.tabs.len() - 1);
         app.ui.set_settings(app.settings_data());
-        app.refresh_youtube();
+        app.refresh_switches();
+        app.sync_tray();
         app.ui.set_window_maximized(app.ui.window().is_maximized());
         app.refresh_bookmarks();
         app.activate(active);
@@ -170,6 +177,10 @@ impl App {
             Event::Download { id, state, path } => self.on_download(id, state, path),
             Event::Update(step) => self.on_update(step),
             Event::Pip { tab, result } => self.on_pip(tab, result),
+            Event::PipViewCreated { result, request } => self.on_pip_view_created(result, request),
+            Event::PipWindow(event) => self.on_pip_window(event),
+            Event::Tray(event) => self.on_tray(event),
+            Event::FiltersUpdated(result) => self.on_filters_updated(result),
             Event::RestartForImport => self.restart_for_import(),
             Event::CookiesImported { stored } => self.on_cookies_imported(stored),
             Event::RepaintAll => self.ui.set_repaint(!self.ui.get_repaint()),
@@ -254,6 +265,7 @@ impl App {
     }
 
     pub(super) fn shutdown(&mut self) {
+        crate::tray::hide();
         self.save_all();
         // Dropping the WebViews closes their controllers.
         self.devtools_view = None;

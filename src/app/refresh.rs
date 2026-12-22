@@ -90,7 +90,7 @@ impl App {
 
         if self.usage.bytes > 0 {
             let mb = self.usage.bytes / (1024 * 1024);
-            let mut text = tr!("memory_mb_mb_processes", used = mb, limit = self.cfg.memory_budget_mb, processes = self.usage.processes);
+            let mut text = tr!("memory_mb_mb_processes", mb = mb, limit = self.cfg.memory_budget_mb, processes = self.usage.processes);
             if self.system_memory_free > 0 {
                 text.push_str(&tr!("free_pc_mb", mb = self.system_memory_free / (1024 * 1024)));
             }

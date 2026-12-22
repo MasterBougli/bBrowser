@@ -71,11 +71,13 @@ pub fn read(profile: &Profile, what: Selection, scratch: &Path) -> ImportData {
         &profile.dir.join("favicons.sqlite"),
         scratch,
         "firefox-favicons.sqlite",
-        "SELECT url, data FROM (\
-             SELECT p.page_url AS url, i.data AS data, i.width AS width FROM moz_icons_to_pages ip \
+        "SELECT url, id FROM (\
+             SELECT p.page_url AS url, i.id AS id, i.width AS width FROM moz_icons_to_pages ip \
              JOIN moz_pages_w_icons p ON p.id = ip.page_id JOIN moz_icons i ON i.id = ip.icon_id \
-             UNION ALL SELECT icon_url, data, width FROM moz_icons WHERE root = 1) \
-         WHERE data IS NOT NULL ORDER BY abs(width - 32)",
+             WHERE i.data IS NOT NULL \
+             UNION ALL SELECT icon_url, id, width FROM moz_icons WHERE root = 1 AND data IS NOT NULL) \
+         ORDER BY abs(width - 32)",
+        "SELECT data FROM moz_icons WHERE id = ?1",
     );
     data
 }
@@ -188,6 +190,27 @@ mod tests {
         )
         .unwrap();
         path
+    }
+
+    #[test]
+    fn reads_page_icons_and_site_icons() {
+        let dir = super::super::test_dir("ff-icons");
+        make_places(&dir);
+        rusqlite::Connection::open(dir.join("favicons.sqlite"))
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE moz_icons(id INTEGER PRIMARY KEY, icon_url TEXT, width INT, root INT, data BLOB);
+                 CREATE TABLE moz_pages_w_icons(id INTEGER PRIMARY KEY, page_url TEXT);
+                 CREATE TABLE moz_icons_to_pages(page_id INT, icon_id INT);
+                 INSERT INTO moz_icons VALUES(1,'https://a.com/i.png',32,0,x'01'),(2,'https://b.com/favicon.ico',16,1,x'02');
+                 INSERT INTO moz_pages_w_icons VALUES(5,'https://a.com/page');
+                 INSERT INTO moz_icons_to_pages VALUES(5,1);",
+            )
+            .unwrap();
+        let profile = Profile { kind: BrowserKind::Firefox, name: "p".into(), dir: dir.clone() };
+        let icons = read(&profile, Selection { bookmarks: false, history: true }, &dir.join("scratch")).icons;
+        let expected = [("https://a.com/page", vec![1u8]), ("https://b.com/favicon.ico", vec![2])];
+        assert_eq!(icons, expected.map(|(url, bytes)| (url.to_string(), bytes)));
     }
 
     #[test]

@@ -26,28 +26,6 @@ impl App {
         }
     }
 
-    pub(super) fn refresh_youtube(&self) {
-        let switches = self.cfg.youtube.switches().into_iter();
-        self.ui.set_youtube_switches(ModelRc::new(VecModel::from_iter(
-            switches.map(|(key, label, on)| SwitchData { key: key.into(), label: label.into(), on }),
-        )));
-    }
-
-    /// What is hidden changes at once in the pages already open; the rest applies as they reload.
-    pub(super) fn set_youtube(&mut self, key: &str, on: bool) {
-        self.cfg.youtube.set(key, on);
-        if self.cfg.save(&self.paths.config()).is_err() {
-            self.set_status(tr!("cannot_save_settings"));
-        }
-        let script = self.cfg.youtube.update_script();
-        for tab in self.tabs.iter().filter(|t| t.site().ends_with("youtube.com")) {
-            if let Some(view) = &tab.view {
-                view.execute_script(&script, |_| {});
-            }
-        }
-        self.refresh_youtube();
-    }
-
     /// Shows everything again in the language that was just chosen.
     fn change_language(&mut self) {
         i18n::select(&self.cfg.language, &platform::ui_language());
@@ -60,7 +38,7 @@ impl App {
                 tab.title = title().to_string();
             }
         }
-        self.refresh_youtube();
+        self.refresh_switches();
         self.refresh_all();
     }
 

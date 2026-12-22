@@ -3,14 +3,14 @@
 //! Every WebView2 event handler only posts an [`EngineEvent`] to the app's queue; all state
 //! changes happen later in `App::handle`, so handlers never re-enter app state.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    take_pwstr, AcceleratorKeyPressedEventHandler, BrowserExtensionEnableCompletedHandler, CapturePreviewCompletedHandler,
+    take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, BrowserExtensionEnableCompletedHandler, CapturePreviewCompletedHandler,
     ContainsFullScreenElementChangedEventHandler,
     ExecuteScriptCompletedHandler, GetProcessExtendedInfosCompletedHandler,
     BrowserExtensionRemoveCompletedHandler, CallDevToolsProtocolMethodCompletedHandler, CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
@@ -30,6 +30,7 @@ use windows::Win32::System::Com::IStream;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 
 use crate::adblock::Blocklist;
+use crate::filters::{Filters, Verdict};
 use crate::app::{post, Event};
 use crate::devtools;
 use crate::import::opera::{Cookie, SameSite};
@@ -113,6 +114,8 @@ pub struct NewWindowRequest {
     pub deferral: ICoreWebView2Deferral,
     /// Ctrl/middle click: open in a background tab without loading it yet.
     pub background: bool,
+    /// Width over height, when the page asks for a size.
+    pub aspect: Option<f64>,
 }
 
 impl NewWindowRequest {
@@ -383,7 +386,7 @@ impl WebView {
         controller: ICoreWebView2Controller,
         env: &ICoreWebView2Environment,
         tab: TabId,
-        blocklist: Option<Rc<Blocklist>>,
+        blocker: Option<Blocker>,
     ) -> windows::core::Result<Self> {
         unsafe {
             controller.SetIsVisible(false)?;
@@ -466,10 +469,13 @@ impl WebView {
                     let Some(args) = args else { return Ok(()) };
                     let mut uri = PWSTR::null();
                     let (mut has_size, mut has_pos) = (BOOL(0), BOOL(0));
+                    let (mut width, mut height) = (0, 0);
                     args.Uri(&mut uri)?;
                     if let Ok(features) = args.WindowFeatures() {
                         let _ = features.HasSize(&mut has_size);
                         let _ = features.HasPosition(&mut has_pos);
+                        let _ = features.Width(&mut width);
+                        let _ = features.Height(&mut height);
                     }
                     let deferral = args.GetDeferral()?;
                     // A sized/positioned window is a popup (e.g. a login dialog) that needs window.opener,
@@ -483,6 +489,7 @@ impl WebView {
                             args,
                             deferral,
                             background,
+                            aspect: (width > 0 && height > 0).then(|| f64::from(width) / f64::from(height)),
                         }),
                     );
                     Ok(())
@@ -673,8 +680,8 @@ impl WebView {
                 )?;
             }
 
-            if let Some(blocklist) = blocklist {
-                install_blocker(core, env, tab, blocklist)?;
+            if let Some(blocker) = blocker {
+                install_blocker(core, env, tab, blocker)?;
             }
 
             Ok(view)
@@ -1055,44 +1062,113 @@ unsafe fn main_frame_id(frame: ICoreWebView2FrameInfo) -> Option<u32> {
     (frame.FrameId(&mut id).is_ok() && id != 0).then_some(id)
 }
 
-/// Answers requests to blocked domains with an empty 403 instead of letting them out.
-fn install_blocker(
-    core: &ICoreWebView2,
-    env: &ICoreWebView2Environment,
-    tab: TabId,
-    blocklist: Rc<Blocklist>,
-) -> windows::core::Result<()> {
+/// What decides which requests go out: the user's own domains, and the filter lists.
+#[derive(Clone)]
+pub struct Blocker {
+    pub domains: Rc<Blocklist>,
+    pub filters: Rc<Filters>,
+}
+
+impl Blocker {
+    fn check(&self, url: &str, page: &str, kind: &str) -> Verdict {
+        if self.domains.is_blocked_url(url) && !self.filters.is_ready() || self.domains.is_users(url) {
+            return Verdict::Block;
+        }
+        self.filters.check(url, page, kind)
+    }
+}
+
+/// The filter lists' name for a kind of request; `None` for the page itself, which is never blocked.
+fn request_kind(context: COREWEBVIEW2_WEB_RESOURCE_CONTEXT, is_page: bool) -> Option<&'static str> {
+    Some(match context {
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT if is_page => return None,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT => "sub_frame",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET => "stylesheet",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE => "image",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA => "media",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT => "font",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT => "script",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST | COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH => "xhr",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET => "websocket",
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING => "ping",
+        _ => "other",
+    })
+}
+
+/// Blocks what the lists block, with an empty 403 or a harmless stand-in, and gives each page the
+/// script that hides the rest.
+fn install_blocker(core: &ICoreWebView2, env: &ICoreWebView2Environment, tab: TabId, blocker: Blocker) -> windows::core::Result<()> {
+    let page = Rc::new(RefCell::new(String::new()));
+    let mut token = 0i64;
     unsafe {
-        let wv22 = core.cast::<ICoreWebView2_22>().ok();
-        for pattern in blocklist.filter_patterns().iter().take(8000) {
-            let pattern = HSTRING::from(pattern.as_str());
-            match &wv22 {
-                // Also covers service workers, which the legacy filter misses.
-                Some(wv22) => wv22.AddWebResourceRequestedFilterWithRequestSourceKinds(
-                    &pattern,
-                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-                    COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
-                )?,
-                None => core.AddWebResourceRequestedFilter(&pattern, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?,
-            }
+        let scripts: Rc<RefCell<Vec<String>>> = Rc::default();
+        let (filters, address) = (blocker.filters.clone(), page.clone());
+        core.add_NavigationStarting(
+            &NavigationStartingEventHandler::create(Box::new(move |core, args| {
+                let (Some(core), Some(args)) = (core, args) else { return Ok(()) };
+                let mut uri = PWSTR::null();
+                args.Uri(&mut uri)?;
+                let uri = take_pwstr(uri);
+                for id in scripts.take() {
+                    let _ = core.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(id));
+                }
+                if let Some(script) = filters.page_script(&uri) {
+                    let scripts = scripts.clone();
+                    let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |result, id| {
+                        if result.is_ok() {
+                            scripts.borrow_mut().push(id);
+                        }
+                        Ok(())
+                    }));
+                    let _ = core.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added);
+                }
+                *address.borrow_mut() = uri;
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        let everything = HSTRING::from("*");
+        match core.cast::<ICoreWebView2_22>() {
+            // Also covers service workers, which the legacy filter misses.
+            Ok(wv22) => wv22.AddWebResourceRequestedFilterWithRequestSourceKinds(
+                &everything,
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+                COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
+            )?,
+            Err(_) => core.AddWebResourceRequestedFilter(&everything, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?,
         }
         let env = env.clone();
-        let mut token = 0i64;
         core.add_WebResourceRequested(
             &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
                 let Some(args) = args else { return Ok(()) };
+                let request = args.Request()?;
                 let mut uri = PWSTR::null();
-                args.Request()?.Uri(&mut uri)?;
+                request.Uri(&mut uri)?;
                 let uri = take_pwstr(uri);
-                // The filter patterns are a coarse wildcard match; confirm the host really is listed.
-                if blocklist.is_blocked_url(&uri) {
-                    let response =
-                        env.CreateWebResourceResponse(None::<&IStream>, 403, &HSTRING::from("Blocked"), &HSTRING::new())?;
-                    args.SetResponse(&response)?;
-                    BLOCKED_REQUESTS.with(|c| c.set(c.get() + 1));
-                    // A site that half works often needs something the list blocks.
-                    debug!("tab {tab}: blocked a request to {}", crate::url_input::host_of(&uri).unwrap_or_default());
-                }
+                let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
+                args.ResourceContext(&mut context)?;
+                let page = page.borrow();
+                let is_page = page.split('#').next() == uri.split('#').next();
+                let Some(kind) = request_kind(context, is_page) else { return Ok(()) };
+                // The frame that asks is told by the referrer; the page itself will do without one.
+                let mut referrer = PWSTR::null();
+                let asked = request.Headers()?.GetHeader(windows::core::w!("Referer"), &mut referrer);
+                let referrer = if asked.is_ok() { take_pwstr(referrer) } else { String::new() };
+                let from = if referrer.is_empty() { page.as_str() } else { &referrer };
+                let response = match blocker.check(&uri, from, kind) {
+                    Verdict::Allow => return Ok(()),
+                    Verdict::Block => env.CreateWebResourceResponse(None::<&IStream>, 403, &HSTRING::from("Blocked"), &HSTRING::new())?,
+                    Verdict::Replace { mime, body } => {
+                        let headers = HSTRING::from(format!("Content-Type: {mime}\r\nAccess-Control-Allow-Origin: *"));
+                        let body = windows::Win32::UI::Shell::SHCreateMemStream(Some(&body));
+                        env.CreateWebResourceResponse(body.as_ref(), 200, &HSTRING::from("OK"), &headers)?
+                    }
+                };
+                args.SetResponse(&response)?;
+                BLOCKED_REQUESTS.with(|c| c.set(c.get() + 1));
+                // A site that half works often needs something the lists block.
+                debug!("tab {tab}: blocked a request to {}", crate::url_input::host_of(&uri).unwrap_or_default());
                 Ok(())
             })),
             &mut token,

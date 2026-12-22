@@ -68,8 +68,9 @@ pub fn read(profile: &Profile, what: Selection, scratch: &Path) -> ImportData {
             &profile.dir.join("Favicons"),
             scratch,
             "chromium-favicons.sqlite",
-            "SELECT m.page_url, b.image_data FROM icon_mapping m JOIN favicon_bitmaps b ON b.icon_id = m.icon_id \
+            "SELECT m.page_url, b.id FROM icon_mapping m JOIN favicon_bitmaps b ON b.icon_id = m.icon_id \
              WHERE b.image_data IS NOT NULL ORDER BY abs(b.width - 32)",
+            "SELECT image_data FROM favicon_bitmaps WHERE id = ?1",
         );
     }
     data
@@ -240,5 +241,25 @@ mod tests {
         let urls: Vec<&str> = visits.iter().map(|v| v.url.as_str()).collect();
         assert_eq!(urls, vec!["https://b.com", "https://a.com"]);
         assert!(visits[1].last_visit > 1_600_000_000);
+    }
+
+    #[test]
+    fn reads_one_icon_per_site_closest_to_32_pixels() {
+        let dir = super::super::test_dir("icons");
+        rusqlite::Connection::open(dir.join("Favicons"))
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE icon_mapping(page_url TEXT, icon_id INT);
+                 CREATE TABLE favicon_bitmaps(id INTEGER PRIMARY KEY, icon_id INT, width INT, image_data BLOB);
+                 INSERT INTO icon_mapping VALUES('https://a.com/1',1),('https://a.com/2',1),('https://b.com/',2);
+                 INSERT INTO favicon_bitmaps VALUES(7,1,16,x'10'),(8,1,32,x'20'),(9,2,64,x'40'),(10,2,32,NULL);",
+            )
+            .unwrap();
+        let profile = Profile { kind: BrowserKind::Chrome, name: "p".into(), dir: dir.clone() };
+        let mut icons = read(&profile, Selection { bookmarks: false, history: true }, &dir.join("scratch")).icons;
+        icons.sort();
+        assert_eq!(icons.len(), 2);
+        assert!(icons[0].0.starts_with("https://a.com/") && icons[0].1 == [0x20]);
+        assert_eq!(icons[1], ("https://b.com/".to_string(), vec![0x40]));
     }
 }

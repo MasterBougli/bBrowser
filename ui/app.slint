@@ -16,9 +16,9 @@ import { SettingsPage } from "pages/settings.slint";
 import { SuggestionRow } from "suggestion_row.slint";
 import { TabItem } from "tab_item.slint";
 import { Theme } from "theme.slint";
-import { LanguageData, SwitchData, BarItemData, DockSide, ExtensionData, ImportProfileData, LinkData, OperaImport, Page, PasswordData, SettingsData, SuggestionData, TabData } from "types.slint";
+import { LanguageData, SwitchGroupData, BarItemData, DockSide, ExtensionData, ImportProfileData, LinkData, OperaImport, Page, PasswordData, SettingsData, SuggestionData, TabData } from "types.slint";
 
-export { Page, DockSide, TabData, LinkData, BarItemData, ImportProfileData, SuggestionData, PasswordData, ExtensionData, OperaImport, LanguageData, SwitchData, SettingsData } from "types.slint";
+export { Page, DockSide, TabData, LinkData, BarItemData, ImportProfileData, SuggestionData, PasswordData, ExtensionData, OperaImport, LanguageData, SwitchData, SwitchGroupData, SettingsData } from "types.slint";
 export { T } from "text.slint";
 export { BookmarkEditor } from "bookmark_editor.slint";
 
@@ -62,7 +62,7 @@ export component AppWindow inherits Window {
     in property <string> search-hint: T.search-or-enter-address;
     in property <SettingsData> settings;
     in property <[LanguageData]> languages;
-    in property <[SwitchData]> youtube-switches;
+    in property <[SwitchGroupData]> switch-groups;
     in property <string> data-dir;
     in property <string> app-version;
     // Windows opens http/https links from other apps in LiteBrowser.
@@ -172,7 +172,7 @@ export component AppWindow inherits Window {
     // The settings page's 檢查更新.
     callback check-update();
     callback save-settings(SettingsData);
-    callback set-youtube(string, bool);
+    callback set-switch(string, bool);
     callback dismiss-notice();
     callback refresh-import();
     callback import-run(bool, bool);
@@ -1125,9 +1125,9 @@ export component AppWindow inherits Window {
                 // wait a moment so typing "12" does not apply a 1 on the way.
                 if root.page == Page.settings: SettingsPage {
                     languages: root.languages;
-                    youtube-switches: root.youtube-switches;
-                    set-youtube(key, on) => {
-                        root.set-youtube(key, on);
+                    switch-groups: root.switch-groups;
+                    set-switch(key, on) => {
+                        root.set-switch(key, on);
                     }
                     app-version: root.app-version;
                     check-update() => {

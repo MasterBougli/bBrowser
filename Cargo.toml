@@ -22,6 +22,7 @@ toml = "1"
 rusqlite = { version = "0.40", features = ["bundled"] }
 aes-gcm = "0.10"
 base64 = "0.22"
+adblock = { version = "0.14", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "single-thread"] }
 getrandom = "0.2"
 # A Chrome Web Store .crx is a small header followed by a plain zip.
 zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
@@ -78,3 +79,14 @@ panic = "abort"
 # Debug information for the generated interface code is most of what a build spends its time on.
 [profile.dev.package.bbrowser-ui]
 debug = false
+
+# The interface is a lot of generated code that hardly runs: small and quick to build beats fast.
+[profile.release.package.bbrowser-ui]
+opt-level = "s"
+codegen-units = 16
+
+# Compiling the filter lists would take minutes without optimisation.
+[profile.dev.package.adblock]
+opt-level = 3
+[profile.dev.package.regex-automata]
+opt-level = 3

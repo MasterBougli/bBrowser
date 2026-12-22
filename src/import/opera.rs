@@ -536,7 +536,7 @@ mod tests {
             "CREATE TABLE logins(origin_url TEXT, signon_realm TEXT, username_value TEXT, password_value BLOB, blacklisted_by_user INT);",
         )
         .unwrap();
-        let mut add = |realm: &str, blob: Vec<u8>, never: bool| {
+        let add = |realm: &str, blob: Vec<u8>, never: bool| {
             conn.execute(
                 "INSERT INTO logins VALUES(?1, ?1, 'me', ?2, ?3)",
                 rusqlite::params![realm, blob, never],
