@@ -11,6 +11,7 @@ impl App {
             memory_budget_mb: self.cfg.memory_budget_mb as i32,
             adblock: self.cfg.adblock,
             disable_gpu: self.cfg.disable_gpu,
+            video_on_cpu: self.cfg.video_decoding == VideoDecoding::Cpu,
             restore_session: self.cfg.restore_session,
             show_bookmarks_bar: self.cfg.show_bookmarks_bar,
             search_url: self.cfg.search_url.clone().into(),
@@ -51,6 +52,7 @@ impl App {
             memory_budget_mb: s.memory_budget_mb.max(0) as u64,
             adblock: s.adblock,
             disable_gpu: s.disable_gpu,
+            video_decoding: if s.video_on_cpu { VideoDecoding::Cpu } else { VideoDecoding::Gpu },
             restore_session: s.restore_session,
             show_bookmarks_bar: s.show_bookmarks_bar,
             search_url: s.search_url.to_string(),
@@ -105,6 +107,10 @@ impl App {
             (true, true) => tr!("settings_saved_gpu_ad_blocking"),
             (true, false) => tr!("settings_saved"),
         });
+        if saved.is_ok() && old.video_decoding != self.cfg.video_decoding {
+            let status = self.apply_video_decoding();
+            self.set_status(status);
+        }
         self.apply_policy(None);
     }
 }

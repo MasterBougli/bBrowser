@@ -27,7 +27,9 @@ Même vidéo 1080p à 60 images par seconde, mémoire privée de tous les proces
 | Avant optimisation | environ 800 Mo |
 | Maintenant | environ 520 Mo |
 
-L'essentiel du gain vient du format vidéo. YouTube envoie de l'AV1, que les cartes graphiques d'avant 2020 ne savent pas décoder : le processeur s'en charge et garde beaucoup d'images en mémoire. bBrowser demande alors du VP9, décodé par la carte. En échange, la vidéo consomme un peu plus de connexion. Le réglage se trouve dans les options YouTube.
+L'essentiel du gain vient du format vidéo. YouTube envoie de l'AV1, que les cartes graphiques d'avant 2020 ne savent pas décoder : le processeur s'en charge et garde beaucoup d'images en mémoire. bBrowser demande alors du VP9, décodé par la carte. En échange, la vidéo consomme un peu plus de connexion. L'option « Éviter le format vidéo AV1 » se trouve dans les paramètres, partie YouTube.
+
+Dans la partie Vidéo des paramètres, deux boutons choisissent ce qui décode les vidéos : la carte graphique (par défaut) ou le processeur seulement. Le changement est immédiat. Le mode processeur sert en cas d'image noire ou qui scintille ; il ne réduit pas la mémoire et saute plus d'images sur un PC chargé.
 
 ## Installation
 

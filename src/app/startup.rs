@@ -103,6 +103,7 @@ impl App {
             editing_bookmark: None,
             extension_host: None,
             extension_host_creating: false,
+            ending_engine: None,
             launch_url,
             mcp_url: String::new(),
             last_tick_ms: 0,
@@ -181,6 +182,7 @@ impl App {
             Event::PipWindow(event) => self.on_pip_window(event),
             Event::Tray(event) => self.on_tray(event),
             Event::FiltersUpdated(result) => self.on_filters_updated(result),
+            Event::EngineEnded => self.on_engine_ended(),
             Event::RestartForImport => self.restart_for_import(),
             Event::CookiesImported { stored } => self.on_cookies_imported(stored),
             Event::RepaintAll => self.ui.set_repaint(!self.ui.get_repaint()),
@@ -248,6 +250,13 @@ impl App {
             return; // already restarting
         }
         log!("WebView2 browser process exited; restarting");
+        self.forget_engine();
+        self.set_status(tr!("webview2_was_restarted"));
+        self.create_environment();
+    }
+
+    /// Lets go of every page and of all that lived in the browser process.
+    pub(super) fn forget_engine(&mut self) {
         for tab in &mut self.tabs {
             tab.drop_view();
             tab.creating = false;
@@ -260,8 +269,6 @@ impl App {
         self.extensions_synced = false;
         self.extension_host = None;
         self.extension_host_creating = false;
-        self.set_status(tr!("webview2_was_restarted"));
-        self.create_environment();
     }
 
     pub(super) fn shutdown(&mut self) {

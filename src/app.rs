@@ -16,7 +16,7 @@ use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 
 use crate::adblock::Blocklist;
-use crate::config::{Config, DevtoolsDock};
+use crate::config::{Config, DevtoolsDock, VideoDecoding};
 use crate::favicon::{self, FaviconCache};
 use crate::import::{self, Profile};
 use crate::logging::{self, debug, log, trace, Level};
@@ -60,6 +60,7 @@ mod tab_menu;
 mod tray_icon;
 mod tab_list;
 mod updates;
+mod video_decoding;
 mod views;
 
 use commands::*;
@@ -116,6 +117,8 @@ pub enum Event {
     Engine(TabId, EngineEvent),
     InitNative,
     EnvironmentReady(Result<ICoreWebView2Environment, String>),
+    /// The browser process ended after its last WebView was closed.
+    EngineEnded,
     ViewCreated { tab: TabId, result: Result<ICoreWebView2Controller, String>, new_window: Option<NewWindowRequest> },
     ExtensionsListed(Result<Vec<ExtensionInfo>, String>),
     ExtensionInstalled { folder: String, result: Result<ExtensionInfo, String> },
@@ -589,6 +592,7 @@ struct App {
     /// WebView2 profile, and only a WebView leads to it.
     extension_host: Option<WebView>,
     extension_host_creating: bool,
+    ending_engine: Option<video_decoding::EndingEngine>,
     launch_url: Option<String>,
     /// The MCP endpoint URL, when the server is running.
     mcp_url: String,

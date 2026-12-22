@@ -1,5 +1,5 @@
 //! What bBrowser adds to YouTube: no ads, the parts the user does not want hidden, playlists played
-//! backwards, video decoded by the graphics card. Everything is one script, built here from `assets/youtube` with only what is on.
+//! backwards, no video format that is heavy to decode. Everything is one script, built here from `assets/youtube` with only what is on.
 
 use serde::{Deserialize, Serialize};
 

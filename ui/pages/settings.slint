@@ -32,6 +32,7 @@ export component SettingsPage inherits Rectangle {
         property <int> log-level: root.settings.log-level;
         property <DockSide> devtools-dock: root.settings.devtools-dock;
         property <string> language: root.settings.language;
+        property <bool> video-on-cpu: root.settings.video-on-cpu;
 
         function set-log-level(level: int) {
             self.log-level = level;
@@ -39,6 +40,10 @@ export component SettingsPage inherits Rectangle {
         }
         function set-language(code: string) {
             self.language = code;
+            self.save();
+        }
+        function set-video-on-cpu(on-cpu: bool) {
+            self.video-on-cpu = on-cpu;
             self.save();
         }
         function set-devtools-dock(side: DockSide) {
@@ -53,6 +58,7 @@ export component SettingsPage inherits Rectangle {
                 memory-budget-mb: budget.value,
                 adblock: adblock.checked,
                 disable-gpu: gpu.checked,
+                video-on-cpu: settings-page.video-on-cpu,
                 restore-session: restore.checked,
                 show-bookmarks-bar: bar.checked,
                 search-url: search.text,
@@ -140,6 +146,36 @@ export component SettingsPage inherits Rectangle {
                                 primary: settings-page.language == l.code;
                                 clicked => {
                                     settings-page.set-language(l.code);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.video;
+                }
+
+                Card {
+                    SettingRow {
+                        label: T.video-decoding;
+                        sub: root.settings.disable-gpu ? T.video-decoding-gpu-off : T.video-decoding-help;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PillButton {
+                                text: T.video-gpu;
+                                enabled: !root.settings.disable-gpu;
+                                primary: !settings-page.video-on-cpu && !root.settings.disable-gpu;
+                                clicked => {
+                                    settings-page.set-video-on-cpu(false);
+                                }
+                            }
+
+                            PillButton {
+                                text: T.video-cpu;
+                                primary: settings-page.video-on-cpu || root.settings.disable-gpu;
+                                clicked => {
+                                    settings-page.set-video-on-cpu(true);
                                 }
                             }
                         }

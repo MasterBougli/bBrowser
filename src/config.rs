@@ -13,6 +13,14 @@ pub enum DevtoolsDock {
     Right,
 }
 
+/// What decodes videos.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VideoDecoding {
+    Gpu,
+    Cpu,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -36,6 +44,8 @@ pub struct Config {
     /// Pass `--disable-gpu` to WebView2. Saves a process, but some sites' bot checks need WebGL,
     /// so this is off by default. Needs a restart.
     pub disable_gpu: bool,
+    /// Whether videos are decoded by the graphics card, when it can, or always by the processor.
+    pub video_decoding: VideoDecoding,
     /// Show DevTools inside the browser window instead of a window of their own. This needs a
     /// debugging port that any program on this PC can use to read pages and cookies, so it is off
     /// unless asked for. Needs a restart.
@@ -88,6 +98,7 @@ impl Default for Config {
             low_memory_free_mb: 500,
             adblock: true,
             disable_gpu: false,
+            video_decoding: VideoDecoding::Gpu,
             docked_devtools: false,
             devtools_dock: DevtoolsDock::Bottom,
             auto_update: false,
@@ -166,6 +177,9 @@ impl Config {
             // so WebGL keeps working without a GPU process.
             args.push("--disable-gpu --enable-unsafe-swiftshader");
         }
+        if self.video_decoding == VideoDecoding::Cpu {
+            args.push("--disable-accelerated-video-decode");
+        }
         // The engine only listens to the last switch of a name, so the user's are added to ours.
         for arg in self.extra_browser_args.split_whitespace() {
             if let Some(features) = arg.strip_prefix("--disable-features=") {
@@ -240,6 +254,11 @@ mod tests {
         let args = Config { extra_browser_args, ..Config::default() }.browser_args();
         assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,Mine"));
         assert!(args.contains("--js-flags=\"--optimize-for-size --trace\""));
+
+        // Only the choice of the processor takes videos away from the graphics card.
+        assert!(!args.contains("--disable-accelerated-video-decode"));
+        let cfg: Config = toml::from_str(r#"video_decoding = "cpu""#).unwrap();
+        assert!(cfg.browser_args().contains("--disable-accelerated-video-decode"));
 
         // Disabling the GPU must keep software WebGL available.
         let cfg = Config { disable_gpu: true, ..Config::default() };

@@ -10,7 +10,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, BrowserExtensionEnableCompletedHandler, CapturePreviewCompletedHandler,
+    take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, BrowserExtensionEnableCompletedHandler, BrowserProcessExitedEventHandler,
+    CapturePreviewCompletedHandler,
     ContainsFullScreenElementChangedEventHandler,
     ExecuteScriptCompletedHandler, GetProcessExtendedInfosCompletedHandler,
     BrowserExtensionRemoveCompletedHandler, CallDevToolsProtocolMethodCompletedHandler, CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
@@ -324,6 +325,18 @@ pub fn create_environment(
     let folder = HSTRING::from(user_data.as_os_str());
     unsafe { CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), &folder, &options, &handler) }
         .map_err(|e| hresult_message(&e))
+}
+
+/// Has `done` run on the UI thread once the browser process has ended, which it does by itself after
+/// its last WebView is closed. `false` when this runtime cannot tell.
+pub fn on_browser_exit(env: &ICoreWebView2Environment, done: impl Fn() + 'static) -> bool {
+    let Ok(env) = env.cast::<ICoreWebView2Environment5>() else { return false };
+    let handler = BrowserProcessExitedEventHandler::create(Box::new(move |_, _| {
+        done();
+        Ok(())
+    }));
+    let mut token = 0i64;
+    unsafe { env.add_BrowserProcessExited(&handler, &mut token) }.is_ok()
 }
 
 /// The WebView2 Runtime's version, e.g. "141.0.3537.71".

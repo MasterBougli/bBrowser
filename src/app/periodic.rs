@@ -13,6 +13,7 @@ impl App {
         self.last_tick_ms = now;
         self.update_filters_if_due();
         self.drop_orphan_pip_window(None);
+        self.hurry_ending_engine();
         if let Some(hwnd) = self.hwnd {
             let state = win::window_state(hwnd);
             if state != self.logged_window_state {
