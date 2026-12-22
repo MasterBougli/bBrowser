@@ -1,10 +1,10 @@
 name: Build
 
-# Every push builds a Windows exe and keeps it as a workflow artifact (for testing before a release).
+# Every push to main builds a Windows exe and keeps it as a workflow artifact (for testing before a release).
 # Pushing a tag like v0.1.0 additionally publishes a GitHub Release with the zip attached.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -41,14 +41,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/release/lite-browser.exe dist/LiteBrowser.exe
+          Copy-Item target/release/bBrowser.exe dist/bBrowser.exe
           Copy-Item README.md dist/README.md
-          Compress-Archive -Path dist/* -DestinationPath LiteBrowser-windows-x64.zip -Force
-          "exe size: {0:N1} MB" -f ((Get-Item dist/LiteBrowser.exe).Length / 1MB)
+          Compress-Archive -Path dist/* -DestinationPath bBrowser-windows-x64.zip -Force
+          "exe size: {0:N1} MB" -f ((Get-Item dist/bBrowser.exe).Length / 1MB)
 
       - uses: actions/upload-artifact@v7
         with:
-          name: LiteBrowser-windows-x64
+          name: bBrowser-windows-x64
           path: dist/
 
       - name: Publish release
@@ -57,6 +57,6 @@ jobs:
         with:
           # The zip is for people; the bare exe is what the in-app updater downloads.
           files: |
-            LiteBrowser-windows-x64.zip
-            dist/LiteBrowser.exe
+            bBrowser-windows-x64.zip
+            dist/bBrowser.exe
           generate_release_notes: true

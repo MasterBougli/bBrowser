@@ -7,13 +7,13 @@
 use std::path::{Path, PathBuf};
 
 /// Where releases are published.
-pub const RELEASES_API: &str = "https://api.github.com/repos/linzeyan/LiteBrowser/releases/latest";
+pub const RELEASES_API: &str = "https://api.github.com/repos/MasterBougli/bBrowser/releases/latest";
 
 /// A release newer than what is running.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Available {
     pub version: String,
-    /// Direct download URL of the bare `LiteBrowser.exe` asset.
+    /// Direct download URL of the bare `bBrowser.exe` asset.
     pub exe_url: String,
 }
 
@@ -63,7 +63,7 @@ pub fn parse_release(json: &str, current: &str) -> Option<Available> {
             asset
                 .get("name")
                 .and_then(serde_json::Value::as_str)
-                .is_some_and(|name| name.eq_ignore_ascii_case("LiteBrowser.exe"))
+                .is_some_and(|name| name.eq_ignore_ascii_case("bBrowser.exe"))
         })?
         .get("browser_download_url")?
         .as_str()?
@@ -73,7 +73,7 @@ pub fn parse_release(json: &str, current: &str) -> Option<Available> {
 
 /// Where a downloaded build waits for the next start.
 pub fn staged_exe(data_dir: &Path) -> PathBuf {
-    data_dir.join("update").join("LiteBrowser.exe")
+    data_dir.join("update").join("bBrowser.exe")
 }
 
 /// The name the outgoing executable is renamed to.
@@ -105,13 +105,13 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
         Ok(meta) if meta.len() > 1024 => {}
         _ => {
             let _ = std::fs::remove_file(&staged);
-            return Applied::Failed("下載的檔案不完整，已丟棄".into());
+            return Applied::Failed("Téléchargement incomplet, supprimé".into());
         }
     }
 
     let retired = retired_exe(exe);
     if let Err(e) = std::fs::rename(exe, &retired) {
-        return Applied::Failed(format!("無法移開舊版：{e}"));
+        return Applied::Failed(format!("Impossible de déplacer l'ancienne version : {e}"));
     }
     match std::fs::rename(&staged, exe).or_else(|_| std::fs::copy(&staged, exe).map(|_| ())) {
         Ok(()) => {
@@ -121,7 +121,7 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
         Err(e) => {
             // Put the old one back so the browser still starts.
             let _ = std::fs::rename(&retired, exe);
-            Applied::Failed(format!("無法安裝新版：{e}"))
+            Applied::Failed(format!("Impossible d'installer la nouvelle version : {e}"))
         }
     }
 }
@@ -132,13 +132,13 @@ pub fn download(release: &Available, data_dir: &Path) -> Result<(), String> {
     // 200 MB is far more than the real binary and still bounded.
     let bytes = crate::net::get(&release.exe_url, "application/octet-stream", 200 * 1024 * 1024)?;
     if bytes.len() < 1024 || &bytes[..2] != b"MZ" {
-        return Err("下載的檔案不是 Windows 執行檔".into());
+        return Err("Le fichier téléchargé n'est pas un programme Windows".into());
     }
     let staged = staged_exe(data_dir);
     if let Some(parent) = staged.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("無法建立更新資料夾：{e}"))?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("Création du dossier de mise à jour impossible : {e}"))?;
     }
-    crate::paths::write_atomic(&staged, &bytes).map_err(|e| format!("無法寫入更新檔：{e}"))
+    crate::paths::write_atomic(&staged, &bytes).map_err(|e| format!("Écriture de la mise à jour impossible : {e}"))
 }
 
 /// Asks GitHub whether there is a newer release. Windows-only: it needs WinHTTP.
@@ -171,8 +171,8 @@ mod tests {
         "tag_name": "v0.3.0",
         "draft": false,
         "assets": [
-            {"name": "LiteBrowser-windows-x64.zip", "browser_download_url": "https://x/zip"},
-            {"name": "LiteBrowser.exe", "browser_download_url": "https://x/exe"}
+            {"name": "bBrowser-windows-x64.zip", "browser_download_url": "https://x/zip"},
+            {"name": "bBrowser.exe", "browser_download_url": "https://x/exe"}
         ]
     }"#;
 
@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn nothing_staged_is_not_an_error() {
         let dir = scratch("none");
-        let exe = dir.join("LiteBrowser.exe");
+        let exe = dir.join("bBrowser.exe");
         std::fs::write(&exe, b"MZ current").unwrap();
         assert_eq!(apply_staged(&dir, &exe), Applied::Nothing);
         assert_eq!(std::fs::read(&exe).unwrap(), b"MZ current");
@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn a_staged_build_replaces_the_running_one() {
         let dir = scratch("apply");
-        let exe = dir.join("LiteBrowser.exe");
+        let exe = dir.join("bBrowser.exe");
         std::fs::write(&exe, b"MZ old").unwrap();
         let staged = staged_exe(&dir);
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
@@ -234,7 +234,7 @@ mod tests {
     #[test]
     fn a_truncated_download_is_discarded_and_the_old_build_kept() {
         let dir = scratch("short");
-        let exe = dir.join("LiteBrowser.exe");
+        let exe = dir.join("bBrowser.exe");
         std::fs::write(&exe, b"MZ good").unwrap();
         let staged = staged_exe(&dir);
         std::fs::create_dir_all(staged.parent().unwrap()).unwrap();

@@ -1,7 +1,7 @@
 //! Where LiteBrowser keeps its files.
 //!
 //! Lookup order for the data directory:
-//! 1. `LITEBROWSER_DATA` environment variable
+//! 1. `BBROWSER_DATA` environment variable
 //! 2. `<exe dir>\data` when `<exe dir>\portable.txt` or `<exe dir>\data` exists (portable mode)
 //! 3. `%LOCALAPPDATA%\LiteBrowser`
 //! 4. `.\LiteBrowserData` as a last resort
@@ -45,7 +45,7 @@ impl Paths {
         self.root.join("mcp-url.txt")
     }
     pub fn log(&self) -> PathBuf {
-        self.root.join("litebrowser.log")
+        self.root.join("bbrowser.log")
     }
     pub fn extensions_dir(&self) -> PathBuf {
         self.root.join("extensions")
@@ -57,7 +57,7 @@ impl Paths {
 }
 
 fn data_root() -> PathBuf {
-    if let Some(dir) = std::env::var_os("LITEBROWSER_DATA").filter(|v| !v.is_empty()) {
+    if let Some(dir) = std::env::var_os("BBROWSER_DATA").filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
     if let Some(exe_dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
@@ -67,9 +67,9 @@ fn data_root() -> PathBuf {
         }
     }
     if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) {
-        return PathBuf::from(local).join("LiteBrowser");
+        return PathBuf::from(local).join("bBrowser");
     }
-    PathBuf::from("LiteBrowserData")
+    PathBuf::from("bBrowserData")
 }
 
 /// Writes `contents` to `path` via a temp file + rename so a crash never leaves a half-written file.

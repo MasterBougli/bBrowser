@@ -35,9 +35,9 @@ pub fn fetch_targets(port: u16) -> Result<Vec<Target>, String> {
         match http_get(port, path) {
             Ok(body) => match parse_targets(&body) {
                 Some(targets) => return Ok(targets),
-                None => last_err = format!("{path} 回應不是目標清單：{}", snippet(&body)),
+                None => last_err = format!("{path} n'a pas renvoyé la liste attendue : {}", snippet(&body)),
             },
-            Err(e) => last_err = format!("{path}：{e}"),
+            Err(e) => last_err = format!("{path} : {e}"),
         }
     }
     Err(last_err)
@@ -49,7 +49,7 @@ fn snippet(body: &str) -> String {
 }
 
 fn http_get(port: u16, path: &str) -> Result<String, String> {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| format!("連線失敗：{e}"))?;
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| format!("Connexion impossible : {e}"))?;
     stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
     stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
     // Chromium's DevTools HTTP server validates the Host header and rejects anything that is not
@@ -57,7 +57,7 @@ fn http_get(port: u16, path: &str) -> Result<String, String> {
     let request = format!(
         "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
     );
-    stream.write_all(request.as_bytes()).map_err(|e| format!("要求失敗：{e}"))?;
+    stream.write_all(request.as_bytes()).map_err(|e| format!("Échec de la requête : {e}"))?;
 
     // Read until the response is whole or the server closes the connection. A timeout after some
     // data has arrived is not fatal — keep whatever we got and try to parse it.
@@ -73,7 +73,7 @@ fn http_get(port: u16, path: &str) -> Result<String, String> {
                 }
             }
             Err(_) if !raw.is_empty() => break,
-            Err(e) => return Err(format!("讀取回應失敗：{e}")),
+            Err(e) => return Err(format!("Lecture de la réponse impossible : {e}")),
         }
     }
     let response = String::from_utf8_lossy(&raw).into_owned();
@@ -180,7 +180,8 @@ pub const FRONTEND_DEFAULTS_SCRIPT: &str = r#"(() => {
   }
 })();"#;
 
-/// The browser switches that enable the remote-debugging server.
+/// The browser switches that enable the remote-debugging server, which docked DevTools need. Only
+/// passed with `docked_devtools`: any local program can drive the browser through that port.
 ///
 /// The port alone marks the browser as automation-controlled (`navigator.webdriver` is true), and
 /// Cloudflare's challenge then never passes (claude.ai stuck on "請稍候…"; the same page in Edge

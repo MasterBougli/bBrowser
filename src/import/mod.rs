@@ -1,10 +1,11 @@
-//! Importing data from Chrome, Edge, Brave and Firefox.
+//! Importing data from Opera, Chrome, Edge, Brave and Firefox.
 //!
-//! Scope, chosen so the code only ever reads non-sensitive data from other browsers:
+//! Opera is the browser bBrowser replaces, so its whole profile can be moved, passwords and
+//! signed-in sessions included: see `opera`. For every other browser only non-sensitive data is read:
 //!   * **Bookmarks** and **History** are read directly — they are plaintext/unencrypted.
 //!   * **Passwords** are imported from a CSV the user exports from the source browser (every major
-//!     browser has a built-in, OS-authenticated "Export passwords"). LiteBrowser writes them into
-//!     its *own* WebView2 store (see `login_db`). It never reads another browser's password store;
+//!     browser has a built-in, OS-authenticated "Export passwords"). bBrowser writes them into
+//!     its *own* WebView2 store (see `login_db`). It never reads those browsers' password stores;
 //!     that also avoids Chrome's app-bound encryption, which blocks direct reads anyway.
 //!
 //! Readers are plain functions over files, so they are unit tested on any platform.
@@ -14,15 +15,18 @@ pub mod crypto;
 pub mod csv;
 pub mod firefox;
 pub mod login_db;
+pub mod opera;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Decrypts a Windows DPAPI blob for the current user (used only for LiteBrowser's own key).
+/// Decrypts a Windows DPAPI blob for the current user (bBrowser's own key, or Opera's).
 pub type Unprotect<'a> = &'a dyn Fn(&[u8]) -> Option<Vec<u8>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BrowserKind {
+    OperaGx,
+    Opera,
     Chrome,
     Edge,
     Brave,
@@ -32,6 +36,8 @@ pub enum BrowserKind {
 impl BrowserKind {
     pub fn label(self) -> &'static str {
         match self {
+            BrowserKind::OperaGx => "Opera GX",
+            BrowserKind::Opera => "Opera",
             BrowserKind::Chrome => "Google Chrome",
             BrowserKind::Edge => "Microsoft Edge",
             BrowserKind::Brave => "Brave",
@@ -52,7 +58,7 @@ pub struct Profile {
 
 impl Profile {
     pub fn label(&self) -> String {
-        format!("{}（{}）", self.kind.label(), self.name)
+        format!("{} ({})", self.kind.label(), self.name)
     }
 }
 
@@ -134,6 +140,13 @@ pub fn read_profile(profile: &Profile, what: Selection, scratch: &Path) -> Impor
 /// Finds browser profiles under `%LOCALAPPDATA%` and `%APPDATA%`.
 pub fn detect_profiles(local_appdata: &Path, roaming_appdata: &Path) -> Vec<Profile> {
     let mut out = Vec::new();
+    // Opera keeps its profile in the roaming folder, unlike every other Chromium browser.
+    for (kind, rel) in [
+        (BrowserKind::OperaGx, "Opera Software/Opera GX Stable"),
+        (BrowserKind::Opera, "Opera Software/Opera Stable"),
+    ] {
+        out.extend(chromium::profiles(kind, &roaming_appdata.join(rel)));
+    }
     for (kind, rel) in [
         (BrowserKind::Edge, "Microsoft/Edge/User Data"),
         (BrowserKind::Chrome, "Google/Chrome/User Data"),
@@ -148,11 +161,11 @@ pub fn detect_profiles(local_appdata: &Path, roaming_appdata: &Path) -> Vec<Prof
 /// Copies a database to a scratch folder so it can be read while the browser holds a lock on it.
 pub(crate) fn copy_db(src: &Path, scratch: &Path, name: &str) -> Result<PathBuf, String> {
     if !src.is_file() {
-        return Err(format!("找不到 {}", src.display()));
+        return Err(format!("Fichier introuvable : {}", src.display()));
     }
     std::fs::create_dir_all(scratch).map_err(|e| e.to_string())?;
     let dst = scratch.join(name);
-    std::fs::copy(src, &dst).map_err(|e| format!("無法讀取 {}（請先關閉該瀏覽器）：{e}", src.display()))?;
+    std::fs::copy(src, &dst).map_err(|e| format!("Lecture impossible de {} (ferme d'abord ce navigateur) : {e}", src.display()))?;
     for suffix in ["-wal", "-journal"] {
         let side = PathBuf::from(format!("{}{suffix}", src.display()));
         let side_dst = PathBuf::from(format!("{}{suffix}", dst.display()));
@@ -165,7 +178,7 @@ pub(crate) fn copy_db(src: &Path, scratch: &Path, name: &str) -> Result<PathBuf,
 }
 
 pub(crate) fn open_db(path: &Path) -> Result<rusqlite::Connection, String> {
-    rusqlite::Connection::open(path).map_err(|e| format!("無法開啟 {}：{e}", path.display()))
+    rusqlite::Connection::open(path).map_err(|e| format!("Ouverture impossible de {} : {e}", path.display()))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -175,6 +188,9 @@ pub(crate) fn open_db(path: &Path) -> Result<rusqlite::Connection, String> {
 pub struct PendingImport {
     /// Paths of user-exported password CSV files waiting to be applied.
     pub password_csvs: Vec<PathBuf>,
+    /// What is still to be moved from an Opera profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opera: Option<opera::Job>,
 }
 
 impl PendingImport {
@@ -183,7 +199,7 @@ impl PendingImport {
     }
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        if self.password_csvs.is_empty() {
+        if self.password_csvs.is_empty() && self.opera.as_ref().is_none_or(opera::Job::is_empty) {
             let _ = std::fs::remove_file(path);
             return Ok(());
         }
@@ -260,7 +276,7 @@ mod tests {
         let labels: Vec<String> = detect_profiles(&local, &roaming).iter().map(Profile::label).collect();
         assert_eq!(
             labels,
-            vec!["Google Chrome（個人）", "Google Chrome（工作）", "Mozilla Firefox（default-release）"]
+            vec!["Google Chrome (個人)", "Google Chrome (工作)", "Mozilla Firefox (default-release)"]
         );
     }
 }

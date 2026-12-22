@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 /// A hidden window class/title used to find a running instance. Also the WM_COPYDATA tag.
-const SINGLETON_CLASS: PCWSTR = windows::core::w!("LiteBrowser_Singleton");
+const SINGLETON_CLASS: PCWSTR = windows::core::w!("bBrowser_Singleton");
 pub const WM_COPYDATA_OPEN_URL: usize = 0x4C42; // 'LB'
 
 /// Decrypts a DPAPI blob (CryptUnprotectData) for the current user. Used only for LiteBrowser's
@@ -61,8 +61,8 @@ pub fn system_memory() -> SystemMemory {
 // Default browser
 
 /// ProgID that http/https links point at once the user picks LiteBrowser.
-const URL_PROGID: &str = "LiteBrowserURL";
-const CLIENT_KEY: &str = r"Software\Clients\StartMenuInternet\LiteBrowser";
+const URL_PROGID: &str = "bBrowserURL";
+const CLIENT_KEY: &str = r"Software\Clients\StartMenuInternet\bBrowser";
 
 fn set_reg_string(subkey: &str, name: &str, value: &str) -> Result<(), String> {
     use windows::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
@@ -91,20 +91,20 @@ pub fn make_default_browser(exe: &std::path::Path) -> Result<(), String> {
     let caps = format!(r"{CLIENT_KEY}\Capabilities");
     let progid = format!(r"Software\Classes\{URL_PROGID}");
     for (key, name, value) in [
-        (progid.as_str(), "", "LiteBrowser URL"),
+        (progid.as_str(), "", "bBrowser URL"),
         (progid.as_str(), "URL Protocol", ""),
         (&format!(r"{progid}\DefaultIcon"), "", &icon),
         (&format!(r"{progid}\shell\open\command"), "", &open),
-        (CLIENT_KEY, "", "LiteBrowser"),
+        (CLIENT_KEY, "", "bBrowser"),
         (&format!(r"{CLIENT_KEY}\DefaultIcon"), "", &icon),
         (&format!(r"{CLIENT_KEY}\shell\open\command"), "", &format!("\"{exe}\"")),
-        (&caps, "ApplicationName", "LiteBrowser"),
-        (&caps, "ApplicationDescription", "給記憶體很少的電腦用的輕量瀏覽器"),
+        (&caps, "ApplicationName", "bBrowser"),
+        (&caps, "ApplicationDescription", "Navigateur léger, économe en mémoire"),
         (&caps, "ApplicationIcon", &icon),
         (&format!(r"{caps}\URLAssociations"), "http", URL_PROGID),
         (&format!(r"{caps}\URLAssociations"), "https", URL_PROGID),
-        (&format!(r"{caps}\StartMenu"), "StartMenuInternet", "LiteBrowser"),
-        (r"Software\RegisteredApplications", "LiteBrowser", &caps),
+        (&format!(r"{caps}\StartMenu"), "StartMenuInternet", "bBrowser"),
+        (r"Software\RegisteredApplications", "bBrowser", &caps),
     ] {
         set_reg_string(key, name, value)?;
     }
@@ -117,7 +117,7 @@ pub fn make_default_browser(exe: &std::path::Path) -> Result<(), String> {
         ShellExecuteW(
             None,
             &HSTRING::from("open"),
-            &HSTRING::from("ms-settings:defaultapps?registeredAppUser=LiteBrowser"),
+            &HSTRING::from("ms-settings:defaultapps?registeredAppUser=bBrowser"),
             PCWSTR::null(),
             PCWSTR::null(),
             SW_SHOWNORMAL,
@@ -190,7 +190,7 @@ impl Drop for SingleInstance {
 /// returns `Err(())` after handing it `url_to_open` (so clicking a link opens a tab there).
 pub fn acquire_single_instance(url_to_open: Option<&str>) -> Result<SingleInstance, ()> {
     unsafe {
-        let name = HSTRING::from("Local\\LiteBrowser_SingleInstance");
+        let name = HSTRING::from("Local\\bBrowser_SingleInstance");
         let handle = match CreateMutexW(None, true, &name) {
             Ok(h) => h,
             Err(_) => return Err(()), // treat as "cannot be sure" → let caller decide (it starts normally)
@@ -343,7 +343,7 @@ pub fn open_csv_dialog(owner: HWND) -> Option<PathBuf> {
     use windows::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OPENFILENAMEW};
     unsafe {
         // Double-null-terminated filter: "label\0pattern\0...\0\0".
-        let mut filter: Vec<u16> = "CSV 檔 (*.csv)\0*.csv\0所有檔案 (*.*)\0*.*\0\0".encode_utf16().collect();
+        let mut filter: Vec<u16> = "Fichiers CSV (*.csv)\0*.csv\0Tous les fichiers (*.*)\0*.*\0\0".encode_utf16().collect();
         let mut buffer = [0u16; 1024];
         let mut ofn = OPENFILENAMEW {
             lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,

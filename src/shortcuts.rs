@@ -22,6 +22,7 @@ pub enum Shortcut {
     ToggleFullScreen,
     ExitFullScreen,
     ToggleDevtools,
+    TogglePip,
     /// Ctrl+0: WebView2 zooms on Ctrl+± and the wheel by itself, but has no key back to 100 %.
     ResetZoom,
 }
@@ -71,6 +72,7 @@ pub fn from_virtual_key(vk: u32, m: Modifiers) -> Option<Shortcut> {
             _ => None,
         },
         (false, false, true) if key == Some('D') => Some(Shortcut::FocusAddress),
+        (false, false, true) if key == Some('P') => Some(Shortcut::TogglePip),
         (false, false, false) if vk == VK_F6 => Some(Shortcut::FocusAddress),
         (false, false, false) if vk == VK_F11 => Some(Shortcut::ToggleFullScreen),
         // Left to the page, WebView2 would open its own floating DevTools window instead.
@@ -104,6 +106,7 @@ pub fn from_name(name: &str) -> Option<Shortcut> {
         "history" => Shortcut::ShowHistory,
         "downloads" => Shortcut::ShowDownloads,
         "reload" => Shortcut::Reload,
+        "pip" => Shortcut::TogglePip,
         "fullscreen" => Shortcut::ToggleFullScreen,
         "exit-fullscreen" => Shortcut::ExitFullScreen,
         _ => {

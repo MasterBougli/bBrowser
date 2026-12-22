@@ -22,8 +22,8 @@ pub enum Store {
 impl Store {
     pub fn name(self) -> &'static str {
         match self {
-            Store::Chrome => "Chrome 線上應用程式商店",
-            Store::Edge => "Edge 附加元件網站",
+            Store::Chrome => "Chrome Web Store",
+            Store::Edge => "Modules Edge",
         }
     }
 }
@@ -85,22 +85,22 @@ pub fn secure_edge_location(location: &str) -> Option<String> {
 /// CRX2: `Cr24`, version 2, public-key length, signature length, then both, then the zip.
 pub fn zip_payload(bytes: &[u8]) -> Result<&[u8], String> {
     if bytes.len() < 16 {
-        return Err("下載的檔案太小，不是擴充功能".into());
+        return Err("Fichier téléchargé trop petit : ce n'est pas une extension".into());
     }
     if &bytes[..4] == b"PK\x03\x04" {
         // Already a plain zip (some mirrors serve one).
         return Ok(bytes);
     }
     if &bytes[..4] != b"Cr24" {
-        return Err("下載的檔案不是 Chrome 擴充功能（.crx）".into());
+        return Err("Le fichier téléchargé n'est pas une extension Chrome (.crx)".into());
     }
     let word = |at: usize| u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]) as usize;
     let start = match word(4) {
         3 => 12 + word(8),
         2 => 16 + word(8) + word(12),
-        other => return Err(format!("不支援的 .crx 版本：{other}")),
+        other => return Err(format!("Version .crx non prise en charge : {other}")),
     };
-    bytes.get(start..).filter(|rest| rest.len() > 4).ok_or_else(|| "擴充功能檔案不完整".into())
+    bytes.get(start..).filter(|rest| rest.len() > 4).ok_or_else(|| "Fichier d'extension incomplet".into())
 }
 
 /// Rejects entry names that would write outside the destination folder, and the `_metadata`
@@ -133,27 +133,27 @@ fn safe_entry_path(name: &str) -> Option<PathBuf> {
 /// Extracts a zip into `dest`, which is emptied first. Returns how many files were written.
 pub fn unpack(zip_bytes: &[u8], dest: &Path) -> Result<usize, String> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes))
-        .map_err(|e| format!("無法讀取擴充功能內容：{e}"))?;
+        .map_err(|e| format!("Lecture de l'extension impossible : {e}"))?;
 
     let _ = std::fs::remove_dir_all(dest);
-    std::fs::create_dir_all(dest).map_err(|e| format!("無法建立資料夾：{e}"))?;
+    std::fs::create_dir_all(dest).map_err(|e| format!("Création du dossier impossible : {e}"))?;
 
     let mut written = 0;
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| format!("無法展開檔案：{e}"))?;
-        let name = entry.name().map_err(|e| format!("無法展開檔案：{e}"))?;
+        let mut entry = archive.by_index(i).map_err(|e| format!("Décompression impossible : {e}"))?;
+        let name = entry.name().map_err(|e| format!("Décompression impossible : {e}"))?;
         let Some(relative) = safe_entry_path(&name) else { continue };
         let target = dest.join(&relative);
         if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("無法建立資料夾：{e}"))?;
+            std::fs::create_dir_all(parent).map_err(|e| format!("Création du dossier impossible : {e}"))?;
         }
         let mut body = Vec::new();
-        entry.read_to_end(&mut body).map_err(|e| format!("無法讀取 {}：{e}", relative.display()))?;
-        std::fs::write(&target, &body).map_err(|e| format!("無法寫入 {}：{e}", relative.display()))?;
+        entry.read_to_end(&mut body).map_err(|e| format!("Lecture impossible de {} : {e}", relative.display()))?;
+        std::fs::write(&target, &body).map_err(|e| format!("Écriture impossible de {} : {e}", relative.display()))?;
         written += 1;
     }
     if !dest.join("manifest.json").is_file() {
-        return Err("擴充功能內容缺少 manifest.json".into());
+        return Err("manifest.json manquant dans l'extension".into());
     }
     Ok(written)
 }
@@ -203,10 +203,10 @@ pub fn install(id: &str, stores: &[Store], extensions_dir: &Path) -> Result<Stri
                 return Ok(id.to_string());
             }
             Err(e) if stores.len() == 1 => return Err(e),
-            Err(e) => errors.push(format!("{}：{e}", store.name())),
+            Err(e) => errors.push(format!("{} : {e}", store.name())),
         }
     }
-    Err(errors.join("；"))
+    Err(errors.join(" ;"))
 }
 
 #[cfg(windows)]
@@ -216,7 +216,7 @@ fn download(store: Store, id: &str) -> Result<Vec<u8>, String> {
         Store::Chrome => url,
         Store::Edge => {
             let target = crate::net::redirect_target(&url)?;
-            secure_edge_location(&target).ok_or_else(|| format!("商店把下載轉到不安全的網址：{target}"))?
+            secure_edge_location(&target).ok_or_else(|| format!("La boutique redirige vers une adresse non sécurisée : {target}"))?
         }
     };
     // 64 MB is generous for an extension and still bounded.

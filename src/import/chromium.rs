@@ -78,8 +78,8 @@ pub fn read_bookmarks(path: &Path) -> Result<Vec<ImportedBookmark>, String> {
     if !path.is_file() {
         return Ok(Vec::new());
     }
-    let text = std::fs::read_to_string(path).map_err(|e| format!("無法讀取書籤：{e}"))?;
-    let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("書籤格式錯誤：{e}"))?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("Lecture des favoris impossible : {e}"))?;
+    let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("Format des favoris invalide : {e}"))?;
     let mut out = Vec::new();
     if let Some(roots) = json.get("roots").and_then(|v| v.as_object()) {
         // "書籤列" keeps items at the top level; other roots become named folders.
@@ -87,7 +87,11 @@ pub fn read_bookmarks(path: &Path) -> Result<Vec<ImportedBookmark>, String> {
             let top = match root_key.as_str() {
                 "bookmark_bar" => String::new(),
                 "other" => crate::storage::OTHER_FOLDER.to_string(),
-                "synced" => "行動裝置書籤".to_string(),
+                "synced" => "Favoris mobiles".to_string(),
+                "custom_root" => {
+                    walk_opera_roots(node, &mut out);
+                    continue;
+                }
                 _ => continue,
             };
             // The root node itself is a folder ("Bookmarks bar"); its name is not part of the path,
@@ -100,6 +104,22 @@ pub fn read_bookmarks(path: &Path) -> Result<Vec<ImportedBookmark>, String> {
         }
     }
     Ok(out)
+}
+
+/// Opera's own bookmark roots, next to Chromium's: the speed dial of its start page, the "other
+/// bookmarks" folder, and so on. The trash stays behind.
+fn walk_opera_roots(custom_root: &serde_json::Value, out: &mut Vec<ImportedBookmark>) {
+    for (key, folder) in [
+        ("speedDial", "Accès rapide"),
+        ("userRoot", crate::storage::OTHER_FOLDER),
+        ("unsorted", "Non triés"),
+        ("pinboard", "Pinboards"),
+        ("unsyncedPinboard", "Pinboards"),
+    ] {
+        for child in custom_root.get(key).and_then(|n| n.get("children")).and_then(|v| v.as_array()).into_iter().flatten() {
+            walk_bookmarks(child, folder, out);
+        }
+    }
 }
 
 fn walk_bookmarks(node: &serde_json::Value, folder: &str, out: &mut Vec<ImportedBookmark>) {
@@ -130,24 +150,26 @@ fn read_history(path: &Path, scratch: &Path) -> Result<Vec<ImportedVisit>, Strin
     let mut stmt = conn
         .prepare(
             "SELECT url, title, visit_count, last_visit_time FROM urls \
-             WHERE hidden = 0 AND url LIKE 'http%' ORDER BY last_visit_time DESC LIMIT 20000",
+             WHERE hidden = 0 AND url LIKE 'http%' ORDER BY last_visit_time DESC LIMIT ?1",
         )
-        .map_err(|e| format!("讀取歷史紀錄失敗：{e}"))?;
+        .map_err(|e| format!("Lecture de l'historique impossible : {e}"))?;
     let rows = stmt
-        .query_map([], |row| {
+        .query_map([crate::storage::MAX_HISTORY as i64], |row| {
             let url: String = row.get(0)?;
             let title: String = row.get::<_, Option<String>>(1)?.unwrap_or_default();
             let visits: i64 = row.get(2)?;
             let ts: i64 = row.get(3)?;
             Ok(ImportedVisit { url, title, visits: visits.max(0) as u32, last_visit: chromium_time(ts) })
         })
-        .map_err(|e| format!("讀取歷史紀錄失敗：{e}"))?;
+        .map_err(|e| format!("Lecture de l'historique impossible : {e}"))?;
     Ok(rows.filter_map(Result::ok).collect())
 }
 
+/// Seconds between Chromium's epoch (1601-01-01 UTC) and Unix's.
+pub(super) const WINDOWS_TO_UNIX_SECS: i64 = 11_644_473_600;
+
 /// Chromium timestamps are microseconds since 1601-01-01 UTC.
 fn chromium_time(micros: i64) -> u64 {
-    const WINDOWS_TO_UNIX_SECS: i64 = 11_644_473_600;
     (micros / 1_000_000 - WINDOWS_TO_UNIX_SECS).max(0) as u64
 }
 
@@ -180,7 +202,23 @@ mod tests {
         let github = b.iter().find(|x| x.url == "https://github.com").unwrap();
         assert_eq!(github.folder, "");
         let blog = b.iter().find(|x| x.url == "https://blog.example").unwrap();
-        assert_eq!(blog.folder, "其他書籤");
+        assert_eq!(blog.folder, "Autres favoris");
+    }
+
+    #[test]
+    fn opera_speed_dial_and_other_bookmarks_come_along() {
+        let json = r#"{"roots":{"custom_root":{
+            "speedDial":{"type":"folder","children":[{"type":"url","name":"Tw","url":"https://twitch.tv"}]},
+            "userRoot":{"type":"folder","children":[{"type":"folder","name":"Dev","children":[
+                {"type":"url","name":"Docs","url":"https://docs.rs"}]}]},
+            "trash":{"type":"folder","children":[{"type":"url","name":"T","url":"https://trash.com"}]}
+        }}}"#;
+        let path = super::super::test_dir("bm-opera").join("Bookmarks");
+        std::fs::write(&path, json).unwrap();
+        let found: Vec<(String, String)> = read_bookmarks(&path).unwrap().into_iter().map(|b| (b.url, b.folder)).collect();
+        let expected =
+            [("https://twitch.tv", "Accès rapide"), ("https://docs.rs", "Autres favoris/Dev")].map(|(u, f)| (u.into(), f.into()));
+        assert_eq!(found, expected);
     }
 
     #[test]

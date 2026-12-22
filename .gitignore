@@ -1,2 +1,6 @@
 /target
 /docs
+# Le navigateur installe et les donnees personnelles (mots de passe, cookies) : ne jamais publier.
+/app
+*.log
+mcp-url.txt

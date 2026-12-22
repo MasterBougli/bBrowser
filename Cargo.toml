@@ -1,10 +1,15 @@
 [package]
-name = "lite-browser"
-version = "0.3.2"
+name = "bbrowser"
+version = "0.1.0"
 edition = "2021"
-description = "Low-memory tabbed browser shell for Windows (Slint UI + WebView2)"
+description = "Navigateur Windows léger en Rust, avec import complet depuis Opera GX (Slint + WebView2)"
 license = "GPL-3.0-only"
 publish = false
+default-run = "bBrowser"
+
+[[bin]]
+name = "bBrowser"
+path = "src/main.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

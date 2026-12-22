@@ -13,10 +13,10 @@ use webview2_com::{
     take_pwstr, AcceleratorKeyPressedEventHandler, BrowserExtensionEnableCompletedHandler, CapturePreviewCompletedHandler,
     ContainsFullScreenElementChangedEventHandler,
     ExecuteScriptCompletedHandler, GetProcessExtendedInfosCompletedHandler,
-    BrowserExtensionRemoveCompletedHandler, CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
+    BrowserExtensionRemoveCompletedHandler, CallDevToolsProtocolMethodCompletedHandler, CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, DevToolsProtocolEventReceivedEventHandler,
     DocumentTitleChangedEventHandler, DownloadStartingEventHandler, FaviconChangedEventHandler,
-    GetFaviconCompletedHandler, HistoryChangedEventHandler, IsDocumentPlayingAudioChangedEventHandler,
+    GetCookiesCompletedHandler, GetFaviconCompletedHandler, HistoryChangedEventHandler, IsDocumentPlayingAudioChangedEventHandler,
     NavigationCompletedEventHandler,
     NavigationStartingEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler, SourceChangedEventHandler,
@@ -32,6 +32,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_ME
 use crate::adblock::Blocklist;
 use crate::app::{post, Event};
 use crate::devtools;
+use crate::import::opera::{Cookie, SameSite};
 use crate::logging::{debug, log};
 use crate::shortcuts::{self, Modifiers, Shortcut};
 use crate::tabs::TabId;
@@ -312,7 +313,7 @@ pub fn create_environment(
         done(match (result, env) {
             (Ok(()), Some(env)) => Ok(env),
             (Err(e), _) => Err(hresult_message(&e)),
-            (Ok(()), None) => Err("WebView2 沒有回傳環境".into()),
+            (Ok(()), None) => Err("WebView2 n'a pas renvoyé d'environnement".into()),
         });
         Ok(())
     }));
@@ -341,7 +342,7 @@ pub fn create_controller(
         done(match (result, controller) {
             (Ok(()), Some(c)) => Ok(c),
             (Err(e), _) => Err(hresult_message(&e)),
-            (Ok(()), None) => Err("WebView2 沒有回傳控制器".into()),
+            (Ok(()), None) => Err("WebView2 n'a pas renvoyé de contrôleur".into()),
         });
         Ok(())
     }));
@@ -356,7 +357,7 @@ pub fn create_controller(
                     .CreateCoreWebView2ControllerWithOptions(parent, &options, &handler)
                     .map_err(|e| hresult_message(&e));
             }
-            return Err("這個版本的 WebView2 Runtime 不支援無痕模式".into());
+            return Err("Cette version de WebView2 Runtime ne gère pas le mode privé".into());
         }
         env.CreateCoreWebView2Controller(parent, &handler).map_err(|e| hresult_message(&e))
     }
@@ -809,9 +810,30 @@ impl WebView {
     }
 
     /// Captures the page as a PNG.
+    /// Like [`WebView::execute_script`], but the script counts as a user's click (some features,
+    /// like picture-in-picture, insist on one) and a promise is waited for. `done` gets the text it
+    /// ends with, or "error: why".
+    pub fn evaluate_as_user(&self, script: &str, done: impl FnOnce(String) + 'static) {
+        let params = serde_json::json!({
+            "expression": script, "userGesture": true, "awaitPromise": true, "returnByValue": true,
+        });
+        let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {
+            let answer = result.map_err(|e| hresult_message(&e)).and_then(|()| {
+                let v: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+                v["result"]["value"].as_str().map(str::to_string).ok_or(json)
+            });
+            done(answer.unwrap_or_else(|e| format!("error: {e}")));
+            Ok(())
+        }));
+        let (method, params) = (HSTRING::from("Runtime.evaluate"), HSTRING::from(params.to_string()));
+        unsafe {
+            let _ = self.core.CallDevToolsProtocolMethod(&method, &params, &handler);
+        }
+    }
+
     pub fn capture_png(&self, done: impl FnOnce(Result<Vec<u8>, String>) + 'static) {
         let Some(stream) = (unsafe { windows::Win32::UI::Shell::SHCreateMemStream(None) }) else {
-            done(Err("無法建立影像緩衝區".into()));
+            done(Err("Création du tampon d'image impossible".into()));
             return;
         };
         let for_read = stream.clone();
@@ -866,6 +888,44 @@ impl WebView {
     pub fn profile(&self) -> Option<ICoreWebView2Profile7> {
         let wv13 = self.core.cast::<ICoreWebView2_13>().ok()?;
         unsafe { wv13.Profile().ok()?.cast::<ICoreWebView2Profile7>().ok() }
+    }
+
+    /// Adds cookies to this WebView's profile. Returns how many WebView2 took.
+    pub fn add_cookies(&self, cookies: &[Cookie]) -> windows::core::Result<usize> {
+        let mut added = 0;
+        unsafe {
+            let manager = self.core.cast::<ICoreWebView2_2>()?.CookieManager()?;
+            for c in cookies {
+                let (name, value) = (HSTRING::from(&c.name), HSTRING::from(&c.value));
+                let (domain, path) = (HSTRING::from(&c.domain), HSTRING::from(&c.path));
+                let Ok(cookie) = manager.CreateCookie(&name, &value, &domain, &path) else { continue };
+                if let Some(expires) = c.expires {
+                    cookie.SetExpires(expires)?;
+                }
+                cookie.SetIsSecure(c.secure)?;
+                cookie.SetIsHttpOnly(c.http_only)?;
+                cookie.SetSameSite(match c.same_site {
+                    SameSite::None => COREWEBVIEW2_COOKIE_SAME_SITE_KIND_NONE,
+                    SameSite::Lax => COREWEBVIEW2_COOKIE_SAME_SITE_KIND_LAX,
+                    SameSite::Strict => COREWEBVIEW2_COOKIE_SAME_SITE_KIND_STRICT,
+                })?;
+                added += usize::from(manager.AddOrUpdateCookie(&cookie).is_ok());
+            }
+        }
+        Ok(added)
+    }
+
+    /// Asks how many cookies this WebView's profile holds.
+    pub fn count_cookies(&self, done: impl FnOnce(usize) + 'static) -> windows::core::Result<()> {
+        let handler = GetCookiesCompletedHandler::create(Box::new(move |result, list| {
+            let mut count = 0u32;
+            if let (Ok(()), Some(list)) = (result, list) {
+                unsafe { list.Count(&mut count)? };
+            }
+            done(count as usize);
+            Ok(())
+        }));
+        unsafe { self.core.cast::<ICoreWebView2_2>()?.CookieManager()?.GetCookies(PCWSTR::null(), &handler) }
     }
 
     /// Logs what the page reports about itself (see [`devtools::page_error`]) at debug level.
@@ -1103,7 +1163,7 @@ pub fn add_extension(
         done(match (result, ext) {
             (Ok(()), Some(ext)) => extension_info(&ext).map_err(|e| hresult_message(&e)),
             (Err(e), _) => Err(hresult_message(&e)),
-            (Ok(()), None) => Err("沒有回傳擴充功能".into()),
+            (Ok(()), None) => Err("Aucune extension renvoyée".into()),
         });
         Ok(())
     }));
@@ -1129,7 +1189,7 @@ pub fn change_extension(
             Ok(list) => list.into_iter().find(|e| extension_info(e).is_ok_and(|i| i.id == id)),
             Err(e) => return done(Err(e)),
         };
-        let Some(ext) = ext else { return done(Err("找不到這個擴充功能".into())) };
+        let Some(ext) = ext else { return done(Err("Extension introuvable".into())) };
         let outcome = unsafe {
             match change {
                 ExtensionChange::Enable(enabled) => {

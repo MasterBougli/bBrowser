@@ -1,5 +1,5 @@
 //! Tiny file logger. The release build has no console, so errors and panics go to
-//! `litebrowser.log` in the data directory.
+//! `bbrowser.log` in the data directory.
 //!
 //! Every line carries the source file and line that wrote it. `log!` always writes; `debug!` and
 //! `trace!` only when the user raised the level in Settings, and skip formatting otherwise.
@@ -163,10 +163,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lb-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("litebrowser.log");
+        let path = dir.join("bbrowser.log");
         std::fs::write(&path, vec![b'x'; MAX_LOG_BYTES as usize + 1]).unwrap();
         let log = open(&path).unwrap();
         assert_eq!(log.len, 0, "the new log starts empty");
-        assert_eq!(std::fs::metadata(dir.join("litebrowser.old.log")).unwrap().len(), MAX_LOG_BYTES + 1);
+        assert_eq!(std::fs::metadata(dir.join("bbrowser.old.log")).unwrap().len(), MAX_LOG_BYTES + 1);
     }
 }

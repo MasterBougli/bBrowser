@@ -7,7 +7,7 @@
 //! environment is created, because WebView2 keeps the file locked while it runs; reading works on a
 //! copy taken while it runs.
 //!
-//! It never touches another browser's store; imported logins come from a user-exported CSV.
+//! It never touches another browser's store; imported logins come from `csv.rs` or `opera.rs`.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -26,12 +26,12 @@ pub struct Applied {
 /// (WebView2 creates it on its first run); callers defer the import otherwise.
 pub fn apply(login_data: &Path, key: &Key, logins: &[ImportedLogin]) -> Result<Applied, String> {
     if !login_data.is_file() {
-        return Err("WebView2 的密碼資料庫尚未建立，請先正常使用一次瀏覽器再重新啟動以完成匯入。".into());
+        return Err("La base de mots de passe de WebView2 n'existe pas encore : utilise le navigateur une fois, puis redémarre-le pour terminer l'import.".into());
     }
     let conn = super::open_db(login_data)?;
     let columns = table_columns(&conn, "logins")?;
     if !columns.contains("password_value") || !columns.contains("signon_realm") {
-        return Err("WebView2 密碼資料庫格式不符，略過密碼匯入。".into());
+        return Err("Format inattendu de la base de mots de passe WebView2 : import des mots de passe ignoré.".into());
     }
     let existing = existing_keys(&conn)?;
 
@@ -74,7 +74,7 @@ pub fn read(login_data: &Path) -> Result<Vec<SavedLogin>, String> {
             "SELECT signon_realm, username_value, password_value FROM logins
              WHERE blacklisted_by_user = 0",
         )
-        .map_err(|e| format!("讀取密碼失敗：{e}"))?;
+        .map_err(|e| format!("Lecture des mots de passe impossible : {e}"))?;
     let rows = stmt
         .query_map([], |row| {
             Ok(SavedLogin {
@@ -83,7 +83,7 @@ pub fn read(login_data: &Path) -> Result<Vec<SavedLogin>, String> {
                 password_value: row.get::<_, Option<Vec<u8>>>(2)?.unwrap_or_default(),
             })
         })
-        .map_err(|e| format!("讀取密碼失敗：{e}"))?;
+        .map_err(|e| format!("Lecture des mots de passe impossible : {e}"))?;
     let mut logins: Vec<SavedLogin> = rows.filter_map(Result::ok).collect();
     logins.sort_by(|a, b| (site_of(&a.realm), &a.username).cmp(&(site_of(&b.realm), &b.username)));
     Ok(logins)
@@ -98,14 +98,14 @@ pub fn site_of(realm: &str) -> &str {
 
 fn table_columns(conn: &rusqlite::Connection, table: &str) -> Result<BTreeSet<String>, String> {
     let mut stmt =
-        conn.prepare(&format!("PRAGMA table_info({table})")).map_err(|e| format!("讀取資料庫結構失敗：{e}"))?;
+        conn.prepare(&format!("PRAGMA table_info({table})")).map_err(|e| format!("Lecture de la structure de la base impossible : {e}"))?;
     let cols = stmt
         .query_map([], |row| row.get::<_, String>(1))
-        .map_err(|e| format!("讀取資料庫結構失敗：{e}"))?
+        .map_err(|e| format!("Lecture de la structure de la base impossible : {e}"))?
         .filter_map(Result::ok)
         .collect::<BTreeSet<_>>();
     if cols.is_empty() {
-        return Err("找不到 logins 資料表".into());
+        return Err("Table logins introuvable".into());
     }
     Ok(cols)
 }
@@ -113,10 +113,10 @@ fn table_columns(conn: &rusqlite::Connection, table: &str) -> Result<BTreeSet<St
 fn existing_keys(conn: &rusqlite::Connection) -> Result<BTreeSet<(String, String)>, String> {
     let mut stmt = conn
         .prepare("SELECT signon_realm, username_value FROM logins")
-        .map_err(|e| format!("讀取現有密碼失敗：{e}"))?;
+        .map_err(|e| format!("Lecture des mots de passe existants impossible : {e}"))?;
     let rows = stmt
         .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?.unwrap_or_default())))
-        .map_err(|e| format!("讀取現有密碼失敗：{e}"))?;
+        .map_err(|e| format!("Lecture des mots de passe existants impossible : {e}"))?;
     Ok(rows.filter_map(Result::ok).collect())
 }
 
@@ -181,7 +181,7 @@ fn insert_login(
     }
     values.push(&password_value);
 
-    conn.execute(&sql, rusqlite::params_from_iter(values)).map_err(|e| format!("寫入密碼失敗：{e}"))?;
+    conn.execute(&sql, rusqlite::params_from_iter(values)).map_err(|e| format!("Écriture d'un mot de passe impossible : {e}"))?;
     Ok(())
 }
 

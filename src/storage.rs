@@ -1,7 +1,7 @@
 //! Bookmarks, history and the saved session, stored as small JSON files.
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -49,7 +49,7 @@ pub enum FolderEntry {
 
 /// Where imports file what lived outside the source browser's bar. Like Chrome's "Other
 /// bookmarks", the bookmarks bar keeps it at its right end.
-pub const OTHER_FOLDER: &str = "其他書籤";
+pub const OTHER_FOLDER: &str = "Autres favoris";
 
 /// "a / b/" → "a/b".
 fn normalize_folder(folder: &str) -> String {
@@ -201,6 +201,9 @@ pub struct HistoryEntry {
     pub visits: u32,
 }
 
+/// Pages kept in the history; an imported Opera history easily has tens of thousands.
+pub const MAX_HISTORY: usize = 30_000;
+
 pub struct History {
     /// Most recent first.
     items: Vec<HistoryEntry>,
@@ -213,7 +216,7 @@ impl History {
     pub fn load(path: &Path) -> Self {
         let mut items: Vec<HistoryEntry> = load_json(path);
         items.sort_by_key(|e| std::cmp::Reverse(e.last_visit));
-        Self { items, path: path.to_path_buf(), dirty: false, cap: 5000 }
+        Self { items, path: path.to_path_buf(), dirty: false, cap: MAX_HISTORY }
     }
 
     pub fn items(&self) -> &[HistoryEntry] {
@@ -236,6 +239,35 @@ impl History {
         self.items.insert(0, entry);
         self.items.truncate(self.cap);
         self.dirty = true;
+    }
+
+    /// Adds pages from another browser, keeping their dates and visit counts. Importing the same
+    /// history twice changes nothing. Returns how many pages are new.
+    pub fn merge(&mut self, entries: impl IntoIterator<Item = HistoryEntry>) -> usize {
+        let mut by_url: HashMap<String, usize> =
+            self.items.iter().enumerate().map(|(i, e)| (e.url.clone(), i)).collect();
+        let before = self.items.len();
+        for new in entries.into_iter().filter(|e| is_recordable(&e.url)) {
+            match by_url.get(&new.url) {
+                Some(&i) => {
+                    let old = &mut self.items[i];
+                    old.visits = old.visits.max(new.visits);
+                    old.last_visit = old.last_visit.max(new.last_visit);
+                    if old.title.is_empty() {
+                        old.title = new.title;
+                    }
+                }
+                None => {
+                    by_url.insert(new.url.clone(), self.items.len());
+                    self.items.push(new);
+                }
+            }
+        }
+        let added = self.items.len() - before;
+        self.items.sort_by_key(|e| std::cmp::Reverse(e.last_visit));
+        self.items.truncate(self.cap);
+        self.dirty = true;
+        added
     }
 
     pub fn update_title(&mut self, url: &str, title: &str) {
@@ -324,7 +356,7 @@ pub fn suggestions(
         let is_search = target == search_url.replace("{}", &crate::url_input::encode_query(query.trim()));
         out.push(Suggestion {
             kind: if is_search { SuggestionKind::Search } else { SuggestionKind::Url },
-            title: if is_search { format!("搜尋「{}」", query.trim()) } else { target.clone() },
+            title: if is_search { format!("Rechercher « {} »", query.trim()) } else { target.clone() },
             url: target,
         });
     } else {
@@ -442,10 +474,10 @@ impl Session {
 pub fn relative_time(then: u64, now: u64) -> String {
     let d = now.saturating_sub(then);
     match d {
-        0..=59 => "剛剛".into(),
-        60..=3599 => format!("{} 分鐘前", d / 60),
-        3600..=86_399 => format!("{} 小時前", d / 3600),
-        _ => format!("{} 天前", d / 86_400),
+        0..=59 => "À l'instant".into(),
+        60..=3599 => format!("Il y a {} min", d / 60),
+        3600..=86_399 => format!("Il y a {} h", d / 3600),
+        _ => format!("Il y a {} j", d / 86_400),
     }
 }
 
@@ -512,9 +544,9 @@ mod tests {
         assert_eq!(b.folder_entries("工作"), vec![Bookmark(1), Folder("工作/專案".into(), "專案".into()), Bookmark(4)]);
 
         // Re-importing files a loose bar bookmark into its source folder, and leaves filed ones alone.
-        b.file_if_loose("https://a.com", "其他書籤");
-        b.file_if_loose("https://w1.com", "其他書籤");
-        assert_eq!(b.items()[0].folder, "其他書籤");
+        b.file_if_loose("https://a.com", "Autres favoris");
+        b.file_if_loose("https://w1.com", "Autres favoris");
+        assert_eq!(b.items()[0].folder, "Autres favoris");
         assert_eq!(b.items()[1].folder, "工作");
     }
 
@@ -554,7 +586,7 @@ mod tests {
         let dir = temp_dir("bm-sort");
         let mut b = Bookmarks::load(&dir.join("b.json"));
         b.add("https://z.com", "zeta", "");
-        b.add("https://o.com", "Other", "其他書籤");
+        b.add("https://o.com", "Other", "Autres favoris");
         b.add("https://a.com", "Alpha", "");
         b.add("https://w.com", "W", "工作");
         b.add("https://b.com", "beta", "");
@@ -579,6 +611,19 @@ mod tests {
         h.save_if_dirty();
         let h2 = History::load(&dir.join("h.json"));
         assert_eq!(h2.items(), h.items());
+    }
+
+    #[test]
+    fn merged_history_keeps_dates_and_the_newest_pages() {
+        let mut h = History::load(&temp_dir("hist-merge").join("history.json"));
+        h.cap = 2;
+        h.record("https://a.com", "", 50);
+        let entry = |url: &str, last_visit, visits| HistoryEntry { url: url.into(), title: "T".into(), last_visit, visits };
+        let imported = || [entry("https://new.com", 90, 7), entry("https://a.com", 10, 3), entry("https://old.com", 5, 1)];
+        assert_eq!(h.merge(imported()), 2);
+        assert_eq!(h.items(), [entry("https://new.com", 90, 7), entry("https://a.com", 50, 3)]);
+        assert_eq!(h.merge(imported()), 1, "only the page that no longer fits counts as new");
+        assert_eq!(h.items().len(), 2);
     }
 
     #[test]
@@ -662,7 +707,7 @@ mod tests {
 
     #[test]
     fn relative_times() {
-        assert_eq!(relative_time(100, 130), "剛剛");
-        assert_eq!(relative_time(0, 7200), "2 小時前");
+        assert_eq!(relative_time(100, 130), "À l'instant");
+        assert_eq!(relative_time(0, 7200), "Il y a 2 h");
     }
 }

@@ -1,13 +1,12 @@
-//! LiteBrowser's *own* WebView2 password store: encrypting imported passwords into it, and
-//! decrypting its entries for the passwords page.
+//! Chromium's `os_crypt` format, for bBrowser's own WebView2 password store: encrypting imported
+//! passwords into it, and decrypting its entries for the passwords page.
 //!
 //! WebView2 stores each saved password in its "Login Data" SQLite file, with the value encoded
 //! in Chromium's `os_crypt` format: `v10` + 12-byte nonce + AES-256-GCM ciphertext. The AES key
 //! lives DPAPI-protected in WebView2's own `Local State`.
 //!
-//! This module only ever reads LiteBrowser's own WebView2 key, and only ever encrypts into or
-//! decrypts from LiteBrowser's own store. It does not read any other browser's credentials — imported passwords come from a CSV
-//! the user exported themselves (see `csv.rs`).
+//! Opera uses the same format with a key of its own, which `opera.rs` reads to move the user's
+//! profile over. DPAPI only unwraps either key for the Windows account that owns it.
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -18,7 +17,7 @@ use super::Unprotect;
 
 pub type Key = [u8; 32];
 
-/// Reads and unwraps the AES key from LiteBrowser's own WebView2 `Local State` file.
+/// Reads and unwraps the AES key from a `Local State` file.
 pub fn key_from_local_state(local_state: &Path, unprotect: Unprotect) -> Option<Key> {
     let text = std::fs::read_to_string(local_state).ok()?;
     let json: serde_json::Value = serde_json::from_str(&text).ok()?;

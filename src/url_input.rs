@@ -127,8 +127,8 @@ pub fn search_hint(search_url: &str) -> String {
     // The engine is the label before the public suffix: www.google.com.tw → google.
     let name = ENGINES.iter().find(|(label, _)| host.split('.').any(|part| part == *label)).map(|e| e.1);
     match name {
-        Some(name) => format!("搜尋 {name} 或輸入網址"),
-        None => "搜尋或輸入網址".into(),
+        Some(name) => format!("Rechercher sur {name} ou saisir une adresse"),
+        None => "Rechercher ou saisir une adresse".into(),
     }
 }
 
@@ -179,7 +179,7 @@ mod tests {
         assert_eq!(url("rust slint"), "https://www.google.com/search?q=rust+slint");
         assert_eq!(url("hello"), "https://www.google.com/search?q=hello");
         assert_eq!(url("1.5"), "https://www.google.com/search?q=1.5");
-        assert_eq!(url("記憶體"), "https://www.google.com/search?q=%E8%A8%98%E6%86%B6%E9%AB%94");
+        assert_eq!(url("Mémoire"), "https://www.google.com/search?q=%E8%A8%98%E6%86%B6%E9%AB%94");
         assert_eq!(url("what is a.b c"), "https://www.google.com/search?q=what+is+a.b+c");
     }
 
@@ -212,12 +212,12 @@ mod tests {
 
     #[test]
     fn search_hint_names_known_engines_only() {
-        assert_eq!(search_hint(S), "搜尋 Google 或輸入網址");
-        assert_eq!(search_hint("https://www.google.com.tw/search?q={}"), "搜尋 Google 或輸入網址");
-        assert_eq!(search_hint("https://duckduckgo.com/?q={}"), "搜尋 DuckDuckGo 或輸入網址");
+        assert_eq!(search_hint(S), "Rechercher sur Google ou saisir une adresse");
+        assert_eq!(search_hint("https://www.google.com.tw/search?q={}"), "Rechercher sur Google ou saisir une adresse");
+        assert_eq!(search_hint("https://duckduckgo.com/?q={}"), "Rechercher sur DuckDuckGo ou saisir une adresse");
         // A host that merely contains a name is not that engine.
-        assert_eq!(search_hint("https://notgoogle.example/?q={}"), "搜尋或輸入網址");
-        assert_eq!(search_hint("https://search.internal.corp/?q={}"), "搜尋或輸入網址");
+        assert_eq!(search_hint("https://notgoogle.example/?q={}"), "Rechercher ou saisir une adresse");
+        assert_eq!(search_hint("https://search.internal.corp/?q={}"), "Rechercher ou saisir une adresse");
     }
 
     #[test]

@@ -34,17 +34,19 @@ use crate::{crx, devtools, mcp, update, win};
 
 slint::include_modules!();
 
+mod pip;
+
 const WEBVIEW2_DOWNLOAD: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
 
 /// Internal pages are tabs whose URL names the page, so they open, switch and close like any other
 /// tab (Chrome's chrome:// pages): page, URL, tab title.
 const INTERNAL_PAGES: [(Page, &str, &str); 6] = [
-    (Page::Bookmarks, "litebrowser://bookmarks", "書籤"),
-    (Page::History, "litebrowser://history", "歷史紀錄"),
-    (Page::Extensions, "litebrowser://extensions", "擴充功能"),
-    (Page::Settings, "litebrowser://settings", "設定"),
-    (Page::Import, "litebrowser://import", "從其他瀏覽器匯入"),
-    (Page::Passwords, "litebrowser://passwords", "密碼"),
+    (Page::Bookmarks, "bbrowser://bookmarks", "Favoris"),
+    (Page::History, "bbrowser://history", "Historique"),
+    (Page::Extensions, "bbrowser://extensions", "Extensions"),
+    (Page::Settings, "bbrowser://settings", "Paramètres"),
+    (Page::Import, "bbrowser://import", "Importer depuis un autre navigateur"),
+    (Page::Passwords, "bbrowser://passwords", "Mots de passe"),
 ];
 
 /// The config's dock side as the UI names it, and back.
@@ -72,7 +74,7 @@ fn page_of(url: &str) -> Page {
     INTERNAL_PAGES.iter().find(|p| p.1 == url).map_or(Page::Web, |p| p.0)
 }
 
-const NO_EXTENSION_PROFILE: &str = "擴充功能還不能用：WebView2 尚未就緒，或 WebView2 Runtime 版本太舊。請稍候再試。";
+const NO_EXTENSION_PROFILE: &str = "Extensions indisponibles : WebView2 n'est pas encore prêt ou sa version est trop ancienne. Réessaie dans un instant.";
 
 // ---------------------------------------------------------------------------------------------
 // Event queue
@@ -96,6 +98,12 @@ pub enum Event {
     EngineProcesses(Vec<webview::EngineProcess>),
     /// A download started, finished, or moved between running and interrupted.
     Download { id: u64, state: DownloadState, path: String },
+    /// Restart to finish an Opera import, once our own WebView2 profile exists to import into.
+    RestartForImport,
+    /// The imported cookies are in; how many WebView2 now holds.
+    CookiesImported { stored: usize },
+    /// What the page answered to a picture-in-picture request.
+    Pip { tab: TabId, result: String },
     /// The background update check moved on.
     Update(UpdateStep),
     /// Windows asked to paint a part of the window that something had covered.
@@ -181,6 +189,7 @@ pub enum UiEvent {
     RefreshImport,
     ImportRun { bookmarks: bool, history: bool },
     ImportPasswordsCsv,
+    ImportOpera(OperaImport),
     PasswordSearch(String),
     /// A row's eye button on the passwords page, by index into the saved logins.
     TogglePassword(usize),
@@ -239,7 +248,7 @@ fn process_queue() {
 pub fn run() {
     let paths = Paths::detect();
     logging::init(&paths.log());
-    log!("LiteBrowser {} starting; data dir {}", env!("CARGO_PKG_VERSION"), paths.root.display());
+    log!("bBrowser {} starting; data dir {}", env!("CARGO_PKG_VERSION"), paths.root.display());
     log!(
         "pid {}, exe {}, {}",
         std::process::id(),
@@ -279,8 +288,9 @@ pub fn run() {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
 
-    // Apply queued password imports before WebView2 locks its Login Data.
+    // Apply queued imports before WebView2 locks its own databases.
     apply_pending_password_imports(&paths);
+    let (cookies_from, import_report) = apply_pending_opera_import(&paths);
 
     platform::create_singleton_window(|url| post(Event::Ui(UiEvent::OpenUrlFromOtherInstance(url))));
 
@@ -303,7 +313,9 @@ pub fn run() {
         slint::CloseRequestResponse::HideWindow
     });
 
-    let app = App::new(ui.clone_strong(), paths, launch_url);
+    let mut app = App::new(ui.clone_strong(), paths, launch_url);
+    app.cookies_from = cookies_from;
+    app.set_import_report(import_report);
     APP.with(|cell| *cell.borrow_mut() = Some(app));
 
     start_mcp_server();
@@ -323,7 +335,7 @@ pub fn run() {
         restart = app.restart;
     }
     platform::destroy_singleton_window();
-    log!("LiteBrowser exited");
+    log!("bBrowser exited");
     if restart {
         // The new process installs the staged update. It must find the mutex free, as above.
         drop(instance);
@@ -397,6 +409,60 @@ fn apply_pending_password_imports(paths: &Paths) {
         }
         Err(e) => log!("password import deferred: {e}"),
     }
+}
+
+/// Moves what an Opera import left for this start: everything WebView2 locks once it runs. Returns
+/// the profile whose cookies are still to be handed to WebView2, and a line per result.
+fn apply_pending_opera_import(paths: &Paths) -> (Option<PathBuf>, Vec<String>) {
+    let pending_path = paths.root.join("pending-import.json");
+    let mut pending = import::PendingImport::load(&pending_path);
+    let Some(job) = pending.opera.take() else { return (None, Vec::new()) };
+    // Whatever happens below is reported once and not tried again at every start.
+    let _ = pending.save(&pending_path);
+    let own_profile = paths.webview_data().join("EBWebView/Default");
+    let scratch = paths.root.join("import-tmp");
+    let mut report = Vec::new();
+    if job.passwords {
+        let keys = import::crypto::key_from_local_state(&job.local_state(), &platform::dpapi_unprotect)
+            .ok_or("clé d'Opera illisible".to_string())
+            .and_then(|theirs| webview_password_key(paths).map(|ours| (theirs, ours)).ok_or("clé de WebView2 absente".into()));
+        let result = keys.and_then(|(theirs, ours)| {
+            let (logins, failed) = import::opera::read_logins(&job.profile, &theirs, &scratch)?;
+            let applied = import::login_db::apply(&login_data_path(paths), &ours, &logins)?;
+            Ok((applied, failed))
+        });
+        report.push(match result {
+            Ok((applied, failed)) => {
+                let mut line = format!("Mots de passe : {} importés", applied.added);
+                if applied.skipped_existing > 0 {
+                    line.push_str(&format!(", {} déjà présents", applied.skipped_existing));
+                }
+                if failed > 0 {
+                    line.push_str(&format!(", {failed} illisibles"));
+                }
+                line
+            }
+            Err(e) => format!("Mots de passe : échec ({e})"),
+        });
+    }
+    if job.site_data {
+        report.push(match import::opera::copy_site_data(&job.profile, &own_profile, &paths.root.join("import-backup")) {
+            Ok(sites) => format!("Données de sites : stockage local et {sites} bases copiés"),
+            Err(e) => format!("Données de sites : échec ({e})"),
+        });
+    }
+    if job.autofill {
+        report.push(match import::opera::copy_autofill(&job.profile, &own_profile.join("Web Data"), &scratch) {
+            Ok(n) => format!("Saisie automatique : {n} entrées ajoutées"),
+            Err(e) => format!("Saisie automatique : échec ({e})"),
+        });
+    }
+    // The copies hold passwords, encrypted; don't leave them lying around.
+    let _ = std::fs::remove_dir_all(&scratch);
+    for line in &report {
+        log!("opera import: {line}");
+    }
+    (job.cookies.then_some(job.profile), report)
 }
 
 /// WebView2's own saved-passwords database.
@@ -504,6 +570,7 @@ fn wire_callbacks(ui: &AppWindow) {
     ui.on_refresh_import(|| ui_post(UiEvent::RefreshImport));
     ui.on_import_run(|bookmarks, history| ui_post(UiEvent::ImportRun { bookmarks, history }));
     ui.on_import_passwords_csv(|| ui_post(UiEvent::ImportPasswordsCsv));
+    ui.on_import_opera(|what| ui_post(UiEvent::ImportOpera(what)));
     ui.on_password_search(|q| ui_post(UiEvent::PasswordSearch(q.into())));
     ui.on_toggle_password(|id| ui_post(UiEvent::TogglePassword(id.max(0) as usize)));
     ui.on_copy_password(|id| ui_post(UiEvent::CopyPassword(id.max(0) as usize)));
@@ -531,12 +598,12 @@ fn mcp_dispatch(call: mcp::Call) -> Result<serde_json::Value, String> {
             Err(_) => false,
         });
         if !answered {
-            let _ = tx.send(Err("瀏覽器尚未就緒".into()));
+            let _ = tx.send(Err("Le navigateur n'est pas encore prêt".into()));
         }
     })
-    .map_err(|e| format!("無法送到瀏覽器：{e}"))?;
+    .map_err(|e| format!("Envoi au navigateur impossible : {e}"))?;
     // Long enough for a page to load and a script to run, short enough not to hang the model.
-    rx.recv_timeout(Duration::from_secs(30)).map_err(|_| "瀏覽器沒有在時間內回應".to_string())?
+    rx.recv_timeout(Duration::from_secs(30)).map_err(|_| "Le navigateur n'a pas répondu à temps".to_string())?
 }
 
 /// An event as the log shows it: in full, or only its name when its fields are typed text or
@@ -582,6 +649,8 @@ struct Tab {
     unsaved: bool,
     /// The page plays sound (even while muted).
     audible: bool,
+    /// Its video was put in picture-in-picture.
+    pip: bool,
     /// The user muted the tab; outlives its WebView, like its URL.
     muted: bool,
 }
@@ -607,6 +676,7 @@ impl Tab {
             bytes: 0,
             unsaved: false,
             audible: false,
+            pip: false,
             muted: false,
         }
     }
@@ -619,6 +689,7 @@ impl Tab {
         self.bytes = 0;
         self.unsaved = false;
         self.audible = false;
+        self.pip = false;
     }
 
     /// Which site the tab shows, for the log: the host only, and nothing of a private tab's.
@@ -681,6 +752,7 @@ struct App {
     usage: memory::Usage,
     started: Instant,
     last_save_ms: u64,
+    last_history_save_ms: u64,
     session_dirty: bool,
     minimized: bool,
     /// The active page asked for full screen (a video player).
@@ -701,6 +773,14 @@ struct App {
     system_memory_free: u64,
     /// Detected browser profiles for the import page, in UI order.
     import_profiles: Vec<Profile>,
+    /// The Opera GX (or Opera) profile the import page offers to move over.
+    opera_profile: Option<Profile>,
+    /// Opera profile whose cookies are still to be handed to WebView2.
+    cookies_from: Option<PathBuf>,
+    /// What the import did so far, one line per kind of data.
+    import_report: Vec<String>,
+    /// How often [`App::restart_for_import`] has looked for our WebView2 profile.
+    import_restart_tries: u32,
     /// The passwords page's logins and the key to decrypt them, held only while the page shows.
     saved_logins: Vec<import::login_db::SavedLogin>,
     password_key: Option<import::crypto::Key>,
@@ -799,6 +879,7 @@ impl App {
             usage: memory::Usage::default(),
             started: Instant::now(),
             last_save_ms: 0,
+            last_history_save_ms: 0,
             session_dirty: false,
             minimized: false,
             page_fullscreen: false,
@@ -812,6 +893,10 @@ impl App {
             window_state: None,
             system_memory_free: 0,
             import_profiles: Vec::new(),
+            opera_profile: None,
+            cookies_from: None,
+            import_report: Vec::new(),
+            import_restart_tries: 0,
             saved_logins: Vec::new(),
             password_key: None,
             password_query: String::new(),
@@ -886,7 +971,7 @@ impl App {
             Event::ExtensionDownloaded(result) => self.on_extension_downloaded(result),
             Event::ExtensionChanged(result) => {
                 if let Err(e) = result {
-                    self.ui.set_extensions_message(format!("操作失敗：{e}").into());
+                    self.ui.set_extensions_message(format!("Échec de l'opération : {e}").into());
                 }
                 self.request_extension_list();
             }
@@ -895,6 +980,9 @@ impl App {
             Event::EngineProcesses(processes) => self.on_engine_processes(processes),
             Event::Download { id, state, path } => self.on_download(id, state, path),
             Event::Update(step) => self.on_update(step),
+            Event::Pip { tab, result } => self.on_pip(tab, result),
+            Event::RestartForImport => self.restart_for_import(),
+            Event::CookiesImported { stored } => self.on_cookies_imported(stored),
             Event::RepaintAll => self.ui.set_repaint(!self.ui.get_repaint()),
             Event::Tick => self.tick(),
         }
@@ -922,8 +1010,10 @@ impl App {
     }
 
     fn create_environment(&mut self) {
-        // Always enable the remote-debugging server so DevTools can attach on demand (localhost only).
-        let args = format!("{} {}", self.cfg.browser_args(), devtools::browser_switches());
+        let mut args = self.cfg.browser_args();
+        if self.cfg.docked_devtools {
+            args = format!("{args} {}", devtools::browser_switches());
+        }
         log!("creating WebView2 environment with args: {args}");
         let result = webview::create_environment(&self.paths.webview_data(), args, |result| {
             post(Event::EnvironmentReady(result));
@@ -940,12 +1030,17 @@ impl App {
                 self.env = Some(env);
                 let active = self.active;
                 self.activate(active);
+                if self.cookies_from.is_some() {
+                    // The cookies go in through a WebView, and there may be no page open yet.
+                    self.ensure_extension_host();
+                    self.import_cookies();
+                }
             }
             Err(e) => {
                 log!("WebView2 environment failed: {e}");
                 self.ui.set_notice(
                     format!(
-                        "無法啟動 Microsoft Edge WebView2：{e}\n請確認已安裝 WebView2 Runtime（{WEBVIEW2_DOWNLOAD}），然後重新開啟 LiteBrowser。"
+                        "Impossible de démarrer Microsoft Edge WebView2 : {e}\nVérifie que WebView2 Runtime est installé ({WEBVIEW2_DOWNLOAD}), puis relance bBrowser."
                     )
                     .into(),
                 );
@@ -1148,7 +1243,7 @@ impl App {
                     Ok(()) => log!("registered as a browser; opened Windows' Default apps"),
                     Err(e) => {
                         log!("cannot register as a browser: {e}");
-                        self.set_status("無法向 Windows 登記為瀏覽器");
+                        self.set_status("Impossible de déclarer bBrowser comme navigateur auprès de Windows");
                     }
                 }
             }
@@ -1175,6 +1270,7 @@ impl App {
             UiEvent::RefreshImport => self.refresh_import(),
             UiEvent::ImportRun { bookmarks, history } => self.run_import(bookmarks, history),
             UiEvent::ImportPasswordsCsv => self.import_passwords_csv(),
+            UiEvent::ImportOpera(what) => self.import_opera(what),
             UiEvent::PasswordSearch(q) => {
                 self.password_query = q;
                 self.refresh_passwords();
@@ -1216,7 +1312,7 @@ impl App {
                 let idx = self.insert_tab(count, String::new(), String::new(), None);
                 self.tabs[idx].private = true;
                 self.activate(idx);
-                self.set_status("無痕分頁：不會留下 Cookie、歷史紀錄或快取");
+                self.set_status("Onglet privé : aucun cookie, historique ni cache conservé");
             }
             Shortcut::CloseTab => self.close_tab(self.active),
             Shortcut::ReopenClosedTab => {
@@ -1240,7 +1336,7 @@ impl App {
                 if storage::is_recordable(&tab.url) {
                     let added = self.bookmarks.toggle(&tab.url.clone(), &tab.title.clone());
                     self.bookmarks.save_if_dirty();
-                    self.set_status(if added { "已加入書籤" } else { "已移除書籤" });
+                    self.set_status(if added { "Ajouté aux favoris" } else { "Retiré des favoris" });
                     self.refresh_bookmarks();
                     self.refresh_toolbar();
                 }
@@ -1255,9 +1351,9 @@ impl App {
                     match self.last_download.as_deref().and_then(Path::parent) {
                         Some(dir) => {
                             win::shell_open(dir);
-                            self.set_status("這個分頁不能顯示下載清單，已開啟下載資料夾");
+                            self.set_status("Cet onglet ne peut pas afficher les téléchargements ; le dossier a été ouvert");
                         }
-                        None => self.set_status("下載清單要在網頁分頁中開啟"),
+                        None => self.set_status("Ouvre une page web pour afficher les téléchargements"),
                     }
                 }
             }
@@ -1273,6 +1369,7 @@ impl App {
                 }
             }
             Shortcut::ToggleDevtools => self.toggle_devtools(),
+            Shortcut::TogglePip => self.toggle_pip(),
             Shortcut::ResetZoom => self.set_site_zoom(self.active, 1.0),
         }
     }
@@ -1548,7 +1645,7 @@ impl App {
             if let Some(req) = pending.borrow_mut().take() {
                 req.complete_handled();
             }
-            self.set_status(&format!("無法建立網頁：{e}"));
+            self.set_status(&format!("Impossible de créer la page : {e}"));
         }
     }
 
@@ -1578,7 +1675,7 @@ impl App {
                 WebView::attach(controller, &env, id, blocklist).map_err(|e| e.message().to_string())
             }
             (Err(e), _) => Err(e),
-            (Ok(_), None) => Err("WebView2 環境已關閉".into()),
+            (Ok(_), None) => Err("L'environnement WebView2 est fermé".into()),
         };
         match attached {
             Ok(view) => {
@@ -1623,7 +1720,7 @@ impl App {
                 if let Some(req) = new_window {
                     req.complete_handled();
                 }
-                self.set_status(&format!("無法建立網頁：{e}"));
+                self.set_status(&format!("Impossible de créer la page : {e}"));
             }
         }
         self.refresh_all();
@@ -1814,6 +1911,7 @@ impl App {
         }
         for action in actions {
             match action {
+                Action::Suspend(id) | Action::Discard(id) if self.holds_pip(id) => {}
                 Action::Suspend(id) => self.suspend(id),
                 Action::Discard(id) => self.discard(id),
             }
@@ -1934,7 +2032,7 @@ impl App {
                 log!("tab {id}: page renderer gone; {}", if is_active { "reloading" } else { "discarded" });
                 self.tabs[idx].drop_view();
                 if is_active {
-                    self.set_status("分頁的網頁程序結束了，已重新載入");
+                    self.set_status("La page de cet onglet s'est arrêtée et a été rechargée");
                     self.ensure_view(idx);
                 }
                 self.refresh_all();
@@ -2056,11 +2154,11 @@ impl App {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         match state {
             DownloadState::Completed => {
-                self.set_status(&format!("已下載 {name}"));
+                self.set_status(&format!("{name} téléchargé"));
                 self.last_download = Some(path);
                 self.ui.set_download_done(true);
             }
-            DownloadState::Interrupted => self.set_status(&format!("下載失敗：{name}")),
+            DownloadState::Interrupted => self.set_status(&format!("Échec du téléchargement : {name}")),
             DownloadState::InProgress | DownloadState::Canceled => {}
         }
         self.ui.set_downloads_visible(true);
@@ -2084,7 +2182,7 @@ impl App {
         self.extensions_synced = false;
         self.extension_host = None;
         self.extension_host_creating = false;
-        self.set_status("WebView2 已重新啟動");
+        self.set_status("WebView2 a redémarré");
         self.create_environment();
     }
 
@@ -2180,6 +2278,7 @@ impl App {
             restore_session: self.cfg.restore_session,
             show_bookmarks_bar: self.cfg.show_bookmarks_bar,
             search_url: self.cfg.search_url.clone().into(),
+            docked_devtools: self.cfg.docked_devtools,
             devtools_dock: dock_side(self.cfg.devtools_dock),
             auto_update: self.cfg.auto_update,
             mcp_enabled: self.cfg.mcp_enabled,
@@ -2245,9 +2344,9 @@ impl App {
             || old.mcp_host != self.cfg.mcp_host
             || old.mcp_port != self.cfg.mcp_port;
         self.set_status(match (saved.is_ok(), needs_restart) {
-            (false, _) => "設定無法寫入檔案",
-            (true, true) => "設定已儲存；GPU／廣告封鎖／MCP 的變更在重新啟動後生效",
-            (true, false) => "設定已儲存",
+            (false, _) => "Impossible d'enregistrer les paramètres",
+            (true, true) => "Paramètres enregistrés ; GPU, blocage des pubs et MCP seront pris en compte au redémarrage",
+            (true, false) => "Paramètres enregistrés",
         });
         self.apply_policy(None);
     }
@@ -2278,9 +2377,10 @@ impl App {
         // Tab id 0, like DevTools: no tab, so its events go nowhere. It stays hidden and blank.
         match result.and_then(|c| WebView::attach(c, &env, 0, None).map_err(|e| e.message().to_string())) {
             // Left the page meanwhile: dropping the view closes it.
-            Ok(_) if self.page() != Page::Extensions => {}
+            Ok(_) if self.page() != Page::Extensions && self.cookies_from.is_none() && self.import_restart_tries == 0 => {}
             Ok(host) => {
                 self.extension_host = Some(host);
+                self.import_cookies();
                 if !self.extensions_synced {
                     self.sync_extensions(false);
                 }
@@ -2288,7 +2388,7 @@ impl App {
             }
             Err(e) => {
                 log!("extension host WebView failed: {e}");
-                self.ui.set_extensions_message(format!("無法讀取擴充功能：{e}").into());
+                self.ui.set_extensions_message(format!("Lecture des extensions impossible : {e}").into());
             }
         }
     }
@@ -2319,7 +2419,7 @@ impl App {
         }
         if force {
             self.ui.set_extensions_message(
-                if started == 0 { "擴充功能資料夾裡沒有可安裝的擴充功能（需要含 manifest.json 的資料夾）。" } else { "安裝中…" }.into(),
+                if started == 0 { "Aucune extension à installer dans le dossier (il faut un dossier contenant manifest.json)." } else { "Installation…" }.into(),
             );
             if started == 0 {
                 self.request_extension_list();
@@ -2331,13 +2431,13 @@ impl App {
         match result {
             Ok(info) => {
                 log!("extension installed: {} ({})", info.name, info.id);
-                self.ui.set_extensions_message(format!("已安裝「{}」，重新整理網頁後生效。", info.name).into());
+                self.ui.set_extensions_message(format!("« {} » installée, active après rechargement de la page.", info.name).into());
                 self.installed_extensions.insert(folder, info.id);
             }
             Err(e) => {
                 log!("extension {folder} failed: {e}");
-                self.ui.set_extensions_message(format!("「{folder}」安裝失敗：{e}").into());
-                // Remember the failure too so it is not retried on every start; "重新載入" retries.
+                self.ui.set_extensions_message(format!("Échec de l'installation de « {folder} » : {e}").into());
+                // Remember the failure too so it is not retried on every start; "Recharger" retries.
                 self.installed_extensions.insert(folder, String::new());
             }
         }
@@ -2366,7 +2466,7 @@ impl App {
         match result {
             Ok(list) => {
                 if list.is_empty() && self.ui.get_extensions_message().is_empty() {
-                    self.ui.set_extensions_message("目前沒有安裝擴充功能。".into());
+                    self.ui.set_extensions_message("Aucune extension installée.".into());
                 }
                 self.models.extensions.set_vec(
                     list.into_iter()
@@ -2374,7 +2474,7 @@ impl App {
                         .collect::<Vec<_>>(),
                 );
             }
-            Err(e) => self.ui.set_extensions_message(format!("無法讀取擴充功能：{e}").into()),
+            Err(e) => self.ui.set_extensions_message(format!("Lecture des extensions impossible : {e}").into()),
         }
     }
 
@@ -2385,8 +2485,8 @@ impl App {
         }
         let Some((id, stores)) = crx::parse_store_url(input) else {
             self.ui.set_extensions_message(
-                "看不出擴充功能 ID。請貼上商店頁面的網址，例如 https://chromewebstore.google.com/detail/名稱/擴充功能ID \
-                 或 https://microsoftedge.microsoft.com/addons/detail/名稱/擴充功能ID。"
+                "Identifiant d'extension introuvable. Colle l'adresse de sa page, par exemple https://chromewebstore.google.com/detail/nom/identifiant \
+                 ou https://microsoftedge.microsoft.com/addons/detail/nom/identifiant."
                     .into(),
             );
             return;
@@ -2397,7 +2497,7 @@ impl App {
         }
         self.extension_installing = true;
         self.ui.set_extension_installing(true);
-        self.ui.set_extensions_message(format!("正在下載 {id}…").into());
+        self.ui.set_extensions_message(format!("Téléchargement de {id}…").into());
 
         let dir = self.paths.extensions_dir();
         std::thread::spawn(move || {
@@ -2414,7 +2514,7 @@ impl App {
             Ok(folder) => folder,
             Err(e) => {
                 log!("store install failed: {e}");
-                self.ui.set_extensions_message(format!("下載失敗：{e}").into());
+                self.ui.set_extensions_message(format!("Échec du téléchargement : {e}").into());
                 return;
             }
         };
@@ -2425,10 +2525,10 @@ impl App {
         // here or, without a profile yet, at the next sync.
         self.installed_extensions.remove(&folder);
         let Some(profile) = self.any_profile() else {
-            self.ui.set_extensions_message(format!("已下載「{name}」，但 WebView2 尚未就緒，請稍候按「重新載入」。").into());
+            self.ui.set_extensions_message(format!("« {name} » téléchargée, mais WebView2 n'est pas encore prêt : clique sur « Recharger » dans un instant.").into());
             return;
         };
-        self.ui.set_extensions_message(format!("已下載「{name}」，正在安裝…").into());
+        self.ui.set_extensions_message(format!("« {name} » téléchargée, installation…").into());
         webview::add_extension(&profile, &path, move |result| {
             post(Event::ExtensionInstalled { folder, result });
         });
@@ -2455,7 +2555,7 @@ impl App {
         }
         self.update_checking = true;
         self.ui.set_update_checking(true);
-        self.ui.set_update_status("正在檢查…".into());
+        self.ui.set_update_status("Vérification…".into());
         let root = self.paths.root.clone();
         std::thread::spawn(move || {
             let report = |step: UpdateStep| {
@@ -2472,7 +2572,7 @@ impl App {
                         }
                         Err(e) => {
                             log!("update download failed: {e}");
-                            report(UpdateStep::Failed(format!("下載失敗：{e}")));
+                            report(UpdateStep::Failed(format!("Échec du téléchargement : {e}")));
                         }
                     }
                 }
@@ -2482,7 +2582,7 @@ impl App {
                 }
                 Err(e) => {
                     log!("update check failed: {e}");
-                    report(UpdateStep::Failed(format!("檢查失敗：{e}")));
+                    report(UpdateStep::Failed(format!("Échec de la vérification : {e}")));
                 }
             }
         });
@@ -2491,16 +2591,16 @@ impl App {
     fn on_update(&mut self, step: UpdateStep) {
         let status = match step {
             UpdateStep::Downloading(version) => {
-                self.ui.set_update_status(format!("正在下載 {version}…").into());
+                self.ui.set_update_status(format!("Téléchargement de {version}…").into());
                 return;
             }
             UpdateStep::Ready(version) => {
-                self.ui.set_notice(format!("已下載新版 {version}，重新啟動 LiteBrowser 即可更新。").into());
+                self.ui.set_notice(format!("Version {version} téléchargée : redémarre bBrowser pour l'installer.").into());
                 self.ui.set_update_ready(true);
                 self.ui.set_update_downloaded(version.clone().into());
-                format!("已下載 {version}，重新啟動即可更新")
+                format!("{version} téléchargée, redémarre pour l'installer")
             }
-            UpdateStep::UpToDate => "已是最新版本".to_string(),
+            UpdateStep::UpToDate => "Tu as la dernière version".to_string(),
             UpdateStep::Failed(e) => e,
         };
         self.ui.set_update_status(status.into());
@@ -2580,7 +2680,11 @@ impl App {
         let now = self.now_ms();
         if now.saturating_sub(self.last_save_ms) > 30_000 {
             self.bookmarks.save_if_dirty();
-            self.history.save_if_dirty();
+            // The history is one file of several MB, so it is not rewritten as often as the rest.
+            if now.saturating_sub(self.last_history_save_ms) > 300_000 {
+                self.history.save_if_dirty();
+                self.last_history_save_ms = now;
+            }
             self.zoom.save_if_dirty();
             if self.session_dirty {
                 self.save_session();
@@ -2653,17 +2757,17 @@ impl App {
     fn refresh_title(&self) {
         let title = self.tabs.get(self.active).map(|t| t.title.as_str()).unwrap_or("");
         // App name first: with only our own process left (no WebView2 children), Win10's Task
-        // Manager names the app after the window title, so it should still read "LiteBrowser".
-        let title = if title.is_empty() { "LiteBrowser".to_string() } else { format!("LiteBrowser - {title}") };
+        // Manager names the app after the window title, so it should still read "bBrowser".
+        let title = if title.is_empty() { "bBrowser".to_string() } else { format!("{title} - bBrowser") };
         self.ui.set_window_title(title.into());
     }
 
     fn refresh_status(&self) {
         let resident = self.tabs.iter().filter(|t| t.residency() != Residency::Discarded).count();
-        let mut status = format!("分頁 {}（保留網頁 {}）", self.tabs.len(), resident);
+        let mut status = format!("Onglets : {} (en mémoire : {})", self.tabs.len(), resident);
         let blocked = webview::blocked_requests();
         if blocked > 0 {
-            status.push_str(&format!(" · 已封鎖 {blocked} 個請求"));
+            status.push_str(&format!(" · {blocked} requêtes bloquées"));
         }
         if !self.status_message.is_empty() {
             status.push_str(" · ");
@@ -2673,9 +2777,9 @@ impl App {
 
         if self.usage.bytes > 0 {
             let mb = self.usage.bytes / (1024 * 1024);
-            let mut text = format!("記憶體 {mb} MB / {} MB（{} 個程序）", self.cfg.memory_budget_mb, self.usage.processes);
+            let mut text = format!("Mémoire : {mb} Mo / {} Mo ({} processus)", self.cfg.memory_budget_mb, self.usage.processes);
             if self.system_memory_free > 0 {
-                text.push_str(&format!("　系統剩餘 {} MB", self.system_memory_free / (1024 * 1024)));
+                text.push_str(&format!("  Libre sur le PC : {} Mo", self.system_memory_free / (1024 * 1024)));
             }
             self.ui.set_memory_text(text.into());
             self.ui.set_memory_over(mb > self.cfg.memory_budget_mb);
@@ -2789,26 +2893,26 @@ impl App {
         let (id, releasable) = (tab.id, idx != self.active && tab.view.is_some() && !tab.creating);
         // The size the measurement put on this tab, so the user can see what releasing it buys.
         let release = match (tab.bytes >> 20, tab.unsaved) {
-            (0, false) => "釋放分頁".to_string(),
-            (0, true) => "釋放分頁（有未送出的輸入）".to_string(),
-            (mb, false) => format!("釋放分頁（目前 {mb} MB）"),
-            (mb, true) => format!("釋放分頁（目前 {mb} MB，有未送出的輸入）"),
+            (0, false) => "Décharger l'onglet".to_string(),
+            (0, true) => "Décharger l'onglet (saisie non envoyée)".to_string(),
+            (mb, false) => format!("Décharger l'onglet ({mb} Mo)"),
+            (mb, true) => format!("Décharger l'onglet ({mb} Mo, saisie non envoyée)"),
         };
         let menu = vec![
-            MenuItem::entry(1, if pinned { "取消釘選" } else { "釘選分頁" }),
-            MenuItem::entry(2, "複製分頁"),
-            MenuItem::entry(10, "開新無痕分頁"),
-            MenuItem::entry(3, "重新載入"),
-            MenuItem::entry(12, if tab.muted { "取消分頁靜音" } else { "將分頁靜音" }),
+            MenuItem::entry(1, if pinned { "Désépingler l'onglet" } else { "Épingler l'onglet" }),
+            MenuItem::entry(2, "Dupliquer l'onglet"),
+            MenuItem::entry(10, "Nouvel onglet privé"),
+            MenuItem::entry(3, "Recharger"),
+            MenuItem::entry(12, if tab.muted { "Réactiver le son" } else { "Couper le son" }),
             if releasable { MenuItem::entry(11, release) } else { MenuItem::disabled(release) },
             MenuItem::Separator,
-            MenuItem::entry(4, "往左移"),
-            MenuItem::entry(5, "往右移"),
+            MenuItem::entry(4, "Déplacer à gauche"),
+            MenuItem::entry(5, "Déplacer à droite"),
             MenuItem::Separator,
-            MenuItem::entry(6, "關閉分頁"),
-            if self.tabs.len() > 1 { MenuItem::entry(7, "關閉其他分頁") } else { MenuItem::disabled("關閉其他分頁") },
-            MenuItem::entry(8, "關閉右側分頁"),
-            if self.closed.is_empty() { MenuItem::disabled("重新開啟關閉的分頁") } else { MenuItem::entry(9, "重新開啟關閉的分頁") },
+            MenuItem::entry(6, "Fermer l'onglet"),
+            if self.tabs.len() > 1 { MenuItem::entry(7, "Fermer les autres onglets") } else { MenuItem::disabled("Fermer les autres onglets") },
+            MenuItem::entry(8, "Fermer les onglets à droite"),
+            if self.closed.is_empty() { MenuItem::disabled("Rouvrir l'onglet fermé") } else { MenuItem::entry(9, "Rouvrir l'onglet fermé") },
         ];
         match platform::popup_menu(&menu) {
             1 => self.toggle_pin(idx),
@@ -2849,13 +2953,13 @@ impl App {
     fn bookmark_menu(&mut self, idx: usize) {
         let Some(url) = self.bookmarks.items().get(idx).map(|b| b.url.clone()) else { return };
         let menu = vec![
-            MenuItem::entry(1, "開啟"),
-            MenuItem::entry(2, "在新分頁中開啟"),
+            MenuItem::entry(1, "Ouvrir"),
+            MenuItem::entry(2, "Ouvrir dans un nouvel onglet"),
             MenuItem::Separator,
-            MenuItem::entry(3, "編輯…"),
-            MenuItem::entry(4, "刪除"),
+            MenuItem::entry(3, "Modifier…"),
+            MenuItem::entry(4, "Supprimer"),
             MenuItem::Separator,
-            MenuItem::entry(5, "書籤列依名稱排序"),
+            MenuItem::entry(5, "Trier la barre de favoris par nom"),
         ];
         match platform::popup_menu(&menu) {
             1 => self.open_url(url),
@@ -2870,7 +2974,7 @@ impl App {
     /// A bookmarks-bar folder's right-click menu.
     fn bookmark_folder_context_menu(&mut self, path: &str) {
         let name = path.rsplit('/').next().unwrap_or(path);
-        let menu = vec![MenuItem::entry(1, format!("「{name}」依名稱排序")), MenuItem::entry(2, "書籤列依名稱排序")];
+        let menu = vec![MenuItem::entry(1, format!("Trier « {name} » par nom")), MenuItem::entry(2, "Trier la barre de favoris par nom")];
         match platform::popup_menu(&menu) {
             1 => self.sort_bookmarks(path),
             2 => self.sort_bookmarks(""),
@@ -3093,6 +3197,10 @@ impl App {
         let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
         let roaming = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default();
         self.import_profiles = import::detect_profiles(&local, &roaming);
+        // Opera GX comes first in that list. It has a card of its own.
+        let opera = |p: &Profile| matches!(p.kind, import::BrowserKind::OperaGx | import::BrowserKind::Opera);
+        self.opera_profile = self.import_profiles.iter().position(opera).map(|i| self.import_profiles.remove(i));
+        self.ui.set_opera_name(self.opera_profile.as_ref().map(|p| p.kind.label()).unwrap_or_default().into());
         let rows: Vec<ImportProfileData> = self
             .import_profiles
             .iter()
@@ -3115,16 +3223,27 @@ impl App {
             .filter(|&i| i < self.import_profiles.len())
             .collect();
         if selected.is_empty() {
-            self.ui.set_import_message("請先勾選至少一個設定檔。".into());
+            self.ui.set_import_message("Coche au moins un profil.".into());
             return;
         }
         let what = import::Selection { bookmarks: want_bookmarks, history: want_history };
+        let profiles: Vec<Profile> = selected.into_iter().map(|i| self.import_profiles[i].clone()).collect();
+        let (n_bm, n_hist, errors) = self.import_pages(&profiles, what);
+        let mut msg = format!("{n_bm} favoris et {n_hist} pages d'historique importés.");
+        if !errors.is_empty() {
+            msg.push('\n');
+            msg.push_str(&errors.join("\n"));
+        }
+        self.ui.set_import_message(msg.into());
+    }
+
+    /// Imports bookmarks and history: how many of each are new, and what went wrong.
+    fn import_pages(&mut self, profiles: &[Profile], what: import::Selection) -> (usize, usize, Vec<String>) {
         let scratch = self.paths.root.join("import-tmp");
         let (mut n_bm, mut n_hist, mut errors, mut icons) = (0usize, 0usize, Vec::new(), Vec::new());
         let now = storage::now_secs();
-        for i in selected {
-            let profile = self.import_profiles[i].clone();
-            let data = import::read_profile(&profile, what, &scratch);
+        for profile in profiles {
+            let data = import::read_profile(profile, what, &scratch);
             errors.extend(data.errors);
             icons.extend(data.icons);
             for b in data.bookmarks {
@@ -3135,10 +3254,12 @@ impl App {
                     n_bm += 1;
                 }
             }
-            for v in data.history {
-                self.history.record(&v.url, &v.title, if v.last_visit > 0 { v.last_visit } else { now });
-                n_hist += 1;
-            }
+            n_hist += self.history.merge(data.history.into_iter().map(|v| storage::HistoryEntry {
+                url: v.url,
+                title: v.title,
+                last_visit: if v.last_visit > 0 { v.last_visit } else { now },
+                visits: v.visits,
+            }));
         }
         let _ = std::fs::remove_dir_all(&scratch);
         // Icons for what is on screen right after the import (bookmarks, new-tab tiles), so they
@@ -3156,12 +3277,133 @@ impl App {
         self.history.save_if_dirty();
         self.refresh_bookmarks();
         self.refresh_top_sites();
-        let mut msg = format!("已匯入 {n_bm} 個書籤、{n_hist} 筆歷史紀錄。");
-        if !errors.is_empty() {
-            msg.push('\n');
-            msg.push_str(&errors.join("\n"));
+        (n_bm, n_hist, errors)
+    }
+
+    /// Moves the chosen parts of the Opera profile over. Bookmarks, history and tabs are done at
+    /// once; the rest needs WebView2 stopped, so it is queued and bBrowser restarts itself.
+    fn import_opera(&mut self, what: OperaImport) {
+        let Some(profile) = self.opera_profile.clone() else { return };
+        let name = profile.kind.label();
+        let needs_closed = what.passwords || what.cookies || what.site_data || what.autofill || what.tabs;
+        if needs_closed && !import::opera::is_closed(&profile.dir) {
+            self.set_import_report(vec![format!(
+                "{name} est encore ouvert et verrouille ses données. Ferme-le complètement (menu {name} › Quitter, et son icône près de l'horloge), puis relance l'import."
+            )]);
+            return;
         }
-        self.ui.set_import_message(msg.into());
+        let mut report = Vec::new();
+        if what.bookmarks || what.history {
+            let selection = import::Selection { bookmarks: what.bookmarks, history: what.history };
+            let (bookmarks, history, errors) = self.import_pages(std::slice::from_ref(&profile), selection);
+            report.push(format!("Favoris : {bookmarks} ajoutés. Historique : {history} pages ajoutées"));
+            report.extend(errors);
+        }
+        if what.tabs {
+            let open: HashSet<String> = self.tabs.iter().map(|t| t.url.clone()).collect();
+            let tabs: Vec<_> =
+                import::opera::read_open_tabs(&profile.dir).into_iter().filter(|t| !open.contains(&t.url)).collect();
+            report.push(format!("Onglets : {} rouverts, chargés seulement quand tu cliques dessus", tabs.len()));
+            for t in tabs {
+                let idx = self.push_tab(t.url, t.title);
+                self.tabs[idx].pinned = t.pinned;
+            }
+            self.reorder_pinned_first();
+            self.refresh_all();
+        }
+        for line in &report {
+            log!("opera import: {line}");
+        }
+        let job = import::opera::Job {
+            profile: profile.dir,
+            passwords: what.passwords,
+            cookies: what.cookies,
+            site_data: what.site_data,
+            autofill: what.autofill,
+        };
+        if !job.is_empty() {
+            let pending_path = self.paths.root.join("pending-import.json");
+            let mut pending = import::PendingImport::load(&pending_path);
+            pending.opera = Some(job);
+            match pending.save(&pending_path) {
+                Ok(()) => {
+                    report.push("Redémarrage de bBrowser pour terminer l'import…".into());
+                    self.import_restart_tries = 0;
+                    post(Event::RestartForImport);
+                }
+                Err(e) => report.push(format!("Impossible de préparer la suite de l'import : {e}")),
+            }
+        }
+        self.set_import_report(report);
+    }
+
+    fn set_import_report(&mut self, report: Vec<String>) {
+        self.ui.set_opera_message(report.join("\n").into());
+        self.import_report = report;
+    }
+
+    /// Restarts once WebView2 has created our own profile, which the import writes into. A
+    /// browser that has not shown a single page yet has none, so a hidden page creates it.
+    fn restart_for_import(&mut self) {
+        if login_data_path(&self.paths).is_file() && webview_password_key(&self.paths).is_some() {
+            self.restart = true;
+            self.quit("restarting to finish the Opera import");
+            return;
+        }
+        self.import_restart_tries += 1;
+        if self.import_restart_tries > 60 {
+            self.import_restart_tries = 0;
+            self.set_import_report(vec![
+                "WebView2 n'a pas créé son profil. Ouvre une page web, puis ferme et relance bBrowser : l'import se terminera.".into(),
+            ]);
+            return;
+        }
+        self.ensure_extension_host();
+        slint::Timer::single_shot(Duration::from_millis(500), || post(Event::RestartForImport));
+    }
+
+    /// Hands Opera's cookies to WebView2, through whichever WebView there is.
+    fn import_cookies(&mut self) {
+        let Some(view) = self.tabs.iter().filter(|t| !t.private).filter_map(|t| t.view.as_ref()).chain(self.extension_host.as_ref()).next()
+        else {
+            return;
+        };
+        let Some(profile) = self.cookies_from.take() else { return };
+        let local_state = profile.parent().unwrap_or(&profile).join("Local State");
+        let scratch = self.paths.root.join("import-tmp");
+        let result = import::crypto::key_from_local_state(&local_state, &platform::dpapi_unprotect)
+            .ok_or("clé d'Opera illisible".to_string())
+            .and_then(|key| import::opera::read_cookies(&profile, &key, &scratch, storage::now_secs()))
+            .and_then(|cookies| view.add_cookies(&cookies.items).map(|n| (n, cookies)).map_err(|e| e.message().to_string()));
+        let _ = std::fs::remove_dir_all(&scratch);
+        let line = match result {
+            Ok((added, cookies)) => {
+                let _ = view.count_cookies(|stored| post(Event::CookiesImported { stored }));
+                let mut line = format!("Connexions : {added} cookies importés sur {}", cookies.items.len());
+                if cookies.partitioned > 0 {
+                    line.push_str(&format!(", {} cookies de contenus intégrés ignorés", cookies.partitioned));
+                }
+                if cookies.failed > 0 {
+                    line.push_str(&format!(", {} illisibles", cookies.failed));
+                }
+                line
+            }
+            Err(e) => format!("Connexions : échec ({e})"),
+        };
+        log!("opera import: {line}");
+        let mut report = std::mem::take(&mut self.import_report);
+        report.push(line);
+        self.set_import_report(report);
+    }
+
+    fn on_cookies_imported(&mut self, stored: usize) {
+        log!("opera import: WebView2 now holds {stored} cookies");
+        let mut report = std::mem::take(&mut self.import_report);
+        report.push(format!("Import terminé : {stored} cookies actifs dans bBrowser."));
+        self.set_import_report(report);
+        if self.page() != Page::Extensions {
+            self.extension_host = None;
+        }
     }
 
     fn import_passwords_csv(&mut self) {
@@ -3175,10 +3417,10 @@ impl App {
                 pending.add_csv(path);
                 let _ = pending.save(&pending_path);
                 self.ui.set_import_message(
-                    format!("已排入 {} 筆密碼，請重新啟動 LiteBrowser 以完成匯入。", logins.len()).into(),
+                    format!("{} mots de passe en attente : redémarre bBrowser pour terminer l'import.", logins.len()).into(),
                 );
             }
-            Err(e) => self.ui.set_import_message(format!("讀取 CSV 失敗：{e}").into()),
+            Err(e) => self.ui.set_import_message(format!("Lecture du CSV impossible : {e}").into()),
         }
     }
 
@@ -3200,7 +3442,7 @@ impl App {
                 Ok(logins) => logins,
                 Err(e) => {
                     log!("cannot read saved passwords: {e}");
-                    self.ui.set_passwords_message("無法讀取密碼資料庫，請稍後再試。".into());
+                    self.ui.set_passwords_message("Lecture des mots de passe impossible, réessaie dans un instant.".into());
                     Vec::new()
                 }
             }
@@ -3258,7 +3500,7 @@ impl App {
         if data.revealed {
             data.password = SharedString::new();
         } else {
-            data.password = self.decrypt_password(id).unwrap_or_else(|| "（無法解密）".into()).into();
+            data.password = self.decrypt_password(id).unwrap_or_else(|| "(déchiffrement impossible)".into()).into();
         }
         data.revealed = !data.revealed;
         self.models.passwords.set_row_data(row, data);
@@ -3267,9 +3509,9 @@ impl App {
     fn copy_password(&mut self, id: usize) {
         let Some(hwnd) = self.hwnd else { return };
         match self.decrypt_password(id) {
-            Some(password) if platform::copy_secret_to_clipboard(hwnd, &password) => self.set_status("已複製密碼"),
-            Some(_) => self.set_status("無法存取剪貼簿，請再試一次"),
-            None => self.set_status("無法解密這個密碼"),
+            Some(password) if platform::copy_secret_to_clipboard(hwnd, &password) => self.set_status("Mot de passe copié"),
+            Some(_) => self.set_status("Presse-papiers inaccessible, réessaie"),
+            None => self.set_status("Impossible de déchiffrer ce mot de passe"),
         }
     }
 
@@ -3279,8 +3521,8 @@ impl App {
     /// Resolves an optional tab id to an index, defaulting to the active tab.
     fn mcp_tab_index(&self, tab: Option<TabId>) -> Result<usize, String> {
         match tab {
-            Some(id) => self.index_of(id).ok_or_else(|| format!("找不到分頁 {id}")),
-            None => (!self.tabs.is_empty()).then_some(self.active).ok_or_else(|| "沒有開啟的分頁".to_string()),
+            Some(id) => self.index_of(id).ok_or_else(|| format!("Onglet {id} introuvable")),
+            None => (!self.tabs.is_empty()).then_some(self.active).ok_or_else(|| "Aucun onglet ouvert".to_string()),
         }
     }
 
@@ -3288,12 +3530,12 @@ impl App {
     fn mcp_live_view(&mut self, idx: usize) -> Result<&WebView, String> {
         if self.tabs[idx].view.is_none() {
             if page_of(&self.tabs[idx].url) != Page::Web {
-                return Err("這個分頁沒有網頁".into());
+                return Err("Cet onglet n'affiche pas de page web".into());
             }
             self.ensure_view(idx);
-            return Err("分頁正在重新載入，請稍候再試一次".into());
+            return Err("L'onglet se recharge, réessaie dans un instant".into());
         }
-        self.tabs[idx].view.as_ref().ok_or_else(|| "分頁沒有網頁".to_string())
+        self.tabs[idx].view.as_ref().ok_or_else(|| "L'onglet n'a pas de page web".to_string())
     }
 
     fn run_mcp_call(&mut self, call: mcp::Call, answer: McpAnswer) {
@@ -3342,18 +3584,18 @@ impl App {
                     self.close_tab(idx);
                     reply(&answer, Ok(serde_json::json!({ "closed": tab })));
                 }
-                None => reply(&answer, Err(format!("找不到分頁 {tab}"))),
+                None => reply(&answer, Err(format!("Onglet {tab} introuvable"))),
             },
             Call::ActivateTab { tab } => match self.index_of(tab) {
                 Some(idx) => {
                     self.activate(idx);
                     reply(&answer, Ok(serde_json::json!({ "active": tab })));
                 }
-                None => reply(&answer, Err(format!("找不到分頁 {tab}"))),
+                None => reply(&answer, Err(format!("Onglet {tab} introuvable"))),
             },
             Call::Navigate { tab, url } => {
                 let Some(url) = url_input::to_url(&url, &self.cfg.search_url) else {
-                    reply(&answer, Err("網址是空的".into()));
+                    reply(&answer, Err("L'adresse est vide".into()));
                     return;
                 };
                 match self.mcp_tab_index(tab) {
@@ -3396,7 +3638,7 @@ impl App {
                     if idx == self.active && self.web_shown() {
                         Ok(idx)
                     } else {
-                        Err("只能截取畫面上正在顯示的分頁；請先用 activate_tab 切換過去".to_string())
+                        Err("Seul l'onglet affiché peut être capturé ; active-le d'abord avec activate_tab".to_string())
                     }
                 };
                 match self.mcp_tab_index(tab).and_then(shown).and_then(|idx| self.mcp_live_view(idx)) {
@@ -3454,7 +3696,7 @@ impl App {
                     self.open_devtools();
                 }
             }
-            _ => self.set_status("請先開啟網頁再使用開發人員工具"),
+            _ => self.set_status("Ouvre une page web avant d'utiliser les outils de développement"),
         }
     }
 
@@ -3471,6 +3713,12 @@ impl App {
     fn open_devtools(&mut self) {
         let (Some(env), Some(hwnd)) = (self.env.clone(), self.hwnd) else { return };
         let id = self.tabs[self.active].id;
+        if !self.cfg.docked_devtools {
+            // A window of its own does not come and go with the tab.
+            self.devtools_tabs.remove(&id);
+            self.with_active_view(WebView::open_devtools_window);
+            return;
+        }
         let page_url = self.tabs[self.active].url.clone();
         let frontend = match self.devtools_frontend_url(&page_url) {
             Ok(url) => url,
@@ -3499,10 +3747,10 @@ impl App {
     fn devtools_frontend_url(&self, page_url: &str) -> Result<String, String> {
         let port = devtools::read_active_port(&self.paths.webview_data().join("EBWebView"))
             .or_else(|| devtools::read_active_port(&self.paths.webview_data()))
-            .ok_or("找不到 DevTools 連接埠")?;
+            .ok_or("Port DevTools introuvable")?;
         let targets = devtools::fetch_targets(port)?;
-        let target = devtools::pick_target(&targets, page_url).ok_or("找不到可偵錯的網頁")?;
-        devtools::frontend_url(port, target).ok_or_else(|| "無法組出 DevTools 網址".to_string())
+        let target = devtools::pick_target(&targets, page_url).ok_or("Aucune page à inspecter")?;
+        devtools::frontend_url(port, target).ok_or_else(|| "Adresse DevTools impossible à construire".to_string())
     }
 
     fn on_devtools_view_created(&mut self, result: Result<ICoreWebView2Controller, String>) {
@@ -3540,28 +3788,29 @@ impl App {
     fn main_menu(&mut self, x: f32, y: f32) {
         let bar = self.cfg.show_bookmarks_bar;
         let menu = vec![
-            MenuItem::entry(1, "新分頁\tCtrl+T"),
-            MenuItem::entry(2, "新無痕分頁\tCtrl+Shift+N"),
+            MenuItem::entry(1, "Nouvel onglet\tCtrl+T"),
+            MenuItem::entry(2, "Nouvel onglet privé\tCtrl+Shift+N"),
             MenuItem::Separator,
-            MenuItem::entry(3, "歷史紀錄\tCtrl+H"),
-            MenuItem::entry(4, "下載\tCtrl+J"),
-            MenuItem::entry(5, "書籤\tCtrl+Shift+O"),
-            MenuItem::Entry { id: 6, label: "顯示書籤列".into(), checked: bar, enabled: true, icon: None },
+            MenuItem::entry(3, "Historique\tCtrl+H"),
+            MenuItem::entry(4, "Téléchargements\tCtrl+J"),
+            MenuItem::entry(5, "Favoris\tCtrl+Shift+O"),
+            MenuItem::Entry { id: 6, label: "Afficher la barre de favoris".into(), checked: bar, enabled: true, icon: None },
             if self.closed.is_empty() {
-                MenuItem::disabled("重新開啟關閉的分頁\tCtrl+Shift+T")
+                MenuItem::disabled("Rouvrir l'onglet fermé\tCtrl+Shift+T")
             } else {
-                MenuItem::entry(7, "重新開啟關閉的分頁\tCtrl+Shift+T")
+                MenuItem::entry(7, "Rouvrir l'onglet fermé\tCtrl+Shift+T")
             },
             MenuItem::Separator,
-            MenuItem::entry(8, "全螢幕\tF11"),
-            MenuItem::entry(9, "開發人員工具\tF12"),
+            MenuItem::entry(15, "Vidéo en PiP\tAlt+P"),
+            MenuItem::entry(8, "Plein écran\tF11"),
+            MenuItem::entry(9, "Outils de développement\tF12"),
             MenuItem::Separator,
-            MenuItem::entry(14, "密碼"),
-            MenuItem::entry(10, "擴充功能"),
-            MenuItem::entry(11, "從其他瀏覽器匯入…"),
-            MenuItem::entry(12, "設定"),
+            MenuItem::entry(14, "Mots de passe"),
+            MenuItem::entry(10, "Extensions"),
+            MenuItem::entry(11, "Importer depuis Opera GX ou un autre navigateur…"),
+            MenuItem::entry(12, "Paramètres"),
             MenuItem::Separator,
-            MenuItem::entry(13, "結束"),
+            MenuItem::entry(13, "Quitter"),
         ];
         let scale = self.ui.window().scale_factor();
         match platform::popup_menu_below(&menu, (x * scale).round() as i32, (y * scale).round() as i32, true) {
@@ -3581,8 +3830,9 @@ impl App {
             10 => self.show_page(Page::Extensions),
             11 => self.show_page(Page::Import),
             12 => self.show_page(Page::Settings),
-            13 => self.quit("結束 in the menu"),
+            13 => self.quit("Quitter in the menu"),
             14 => self.show_page(Page::Passwords),
+            15 => self.toggle_pip(),
             _ => {}
         }
     }
@@ -3590,13 +3840,13 @@ impl App {
     /// The omnibox's edit menu, native so it is not hidden under the WebView like a Slint popup.
     fn address_menu(&mut self) {
         let menu = vec![
-            MenuItem::entry(1, "復原"),
+            MenuItem::entry(1, "Annuler"),
             MenuItem::Separator,
-            MenuItem::entry(2, "剪下"),
-            MenuItem::entry(3, "複製"),
-            MenuItem::entry(4, "貼上"),
+            MenuItem::entry(2, "Couper"),
+            MenuItem::entry(3, "Copier"),
+            MenuItem::entry(4, "Coller"),
             MenuItem::Separator,
-            MenuItem::entry(5, "全選"),
+            MenuItem::entry(5, "Tout sélectionner"),
         ];
         // A right click no longer takes the focus from the page (win.rs), and pasting into the
         // bar must leave the keyboard there.

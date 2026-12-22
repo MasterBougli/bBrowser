@@ -33,7 +33,7 @@ pub enum Call {
 /// Runs a [`Call`] and returns its result, or a message explaining why it could not run.
 pub type Dispatcher = Arc<dyn Fn(Call) -> Result<Value, String> + Send + Sync>;
 
-pub const SERVER_NAME: &str = "litebrowser";
+pub const SERVER_NAME: &str = "bbrowser";
 const DEFAULT_PROTOCOL: &str = "2025-06-18";
 
 /// Starts the server on `addr` (port 0 picks a free one) and returns the address it actually bound.

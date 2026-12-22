@@ -34,7 +34,11 @@ pub struct Config {
     /// Pass `--disable-gpu` to WebView2. Saves a process, but some sites' bot checks need WebGL,
     /// so this is off by default. Needs a restart.
     pub disable_gpu: bool,
-    /// Which side of the page DevTools dock on.
+    /// Show DevTools inside the browser window instead of a window of their own. This needs a
+    /// debugging port that any program on this PC can use to read pages and cookies, so it is off
+    /// unless asked for. Needs a restart.
+    pub docked_devtools: bool,
+    /// Which side of the page docked DevTools are on.
     pub devtools_dock: DevtoolsDock,
     /// Check GitHub for a newer release at startup and stage it for the next start.
     pub auto_update: bool,
@@ -52,7 +56,7 @@ pub struct Config {
     pub dark_mode: bool,
     /// Extra Chromium command-line switches for WebView2. Needs a restart.
     pub extra_browser_args: String,
-    /// How much goes into litebrowser.log: "info", "debug" or "trace".
+    /// How much goes into bbrowser.log: "info", "debug" or "trace".
     pub log_level: String,
 }
 
@@ -60,22 +64,23 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             search_url: "https://www.google.com/search?q={}".into(),
-            max_live_tabs: 2,
+            max_live_tabs: 5,
             suspend_after_secs: 30,
             discard_after_mins: 15,
-            memory_budget_mb: 500,
+            memory_budget_mb: 1000,
             discard_grace_mins: 5,
-            low_memory_free_mb: 250,
+            low_memory_free_mb: 500,
             adblock: true,
             disable_gpu: false,
+            docked_devtools: false,
             devtools_dock: DevtoolsDock::Bottom,
-            auto_update: true,
+            auto_update: false,
             mcp_enabled: false,
             mcp_host: "127.0.0.1".into(),
             mcp_port: 0,
             restore_session: true,
             show_bookmarks_bar: true,
-            dark_mode: false,
+            dark_mode: true,
             extra_browser_args: String::new(),
             log_level: "info".into(),
         }
@@ -89,7 +94,7 @@ impl Config {
         match std::fs::read_to_string(path) {
             Ok(text) => toml::from_str::<Config>(&text)
                 .map(Config::sanitized)
-                .map_err(|e| format!("config.toml 格式錯誤，已使用預設值：{e}")),
+                .map_err(|e| format!("config.toml invalide, valeurs par défaut utilisées : {e}")),
             Err(_) => {
                 let cfg = Config::default();
                 let _ = cfg.save(path);
