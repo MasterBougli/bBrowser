@@ -56,6 +56,7 @@ Les données sont stockées dans `%LOCALAPPDATA%\bBrowser`. Pour une version por
 
 ## Limites connues
 
+- L'import d'Opera GX est écrit mais n'a pas encore été testé sur un vrai profil.
 - Les boutons d'extensions n'apparaissent pas dans la barre d'outils, une limite de WebView2.
 - Le bloqueur filtre par domaine. Il n'arrête pas les publicités vidéo de YouTube.
 - La mémoire utilisée dépend surtout des pages ouvertes : un site lourd le reste dans tous les navigateurs.
