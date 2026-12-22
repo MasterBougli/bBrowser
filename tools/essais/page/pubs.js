@@ -1,0 +1,5 @@
+// Des publicités dans cette page ? (réponse du serveur, lecteur, page)
+(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const p = () => document.querySelector('#movie_player'); let pub = 0, n = 0;
+  for (let i = 0; i < 40; i++) { if (p()) { n++; if (p().classList.contains('ad-showing')) pub++; } await wait(250); }
+  const r = p()?.getPlayerResponse?.() ?? window.ytInitialPlayerResponse ?? {}; const v = p()?.querySelector('video');
+  return JSON.stringify({ titre: document.title.slice(0, 60), adPlacements: r.adPlacements?.length ?? 0, adSlots: r.adSlots?.length ?? 0, playerAds: r.playerAds?.length ?? 0, 'lecteur en pub': pub + '/' + n, 'blocs pub visibles': [...document.querySelectorAll('ytd-ad-slot-renderer, #masthead-ad, #player-ads, ytd-companion-slot-renderer')].filter(e => e.offsetHeight > 0).length, lecture: v ? v.currentTime.toFixed(1) + (v.paused ? ' pause' : '') : 'pas de video', avertissement: !!document.querySelector('ytd-enforcement-message-view-model') }, null, 1); })()

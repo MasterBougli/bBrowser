@@ -1,0 +1,5 @@
+const l = await (await fetch('http://127.0.0.1:9331/json')).json(); const t = l.find(t => t.type === 'page' && t.url.includes('youtube.com/watch')); const ws = new WebSocket(t.webSocketDebuggerUrl); let id = 0;
+const props = {}; ws.onmessage = m => { const d = JSON.parse(m.data); if (d.method === 'Media.playerPropertiesChanged') for (const p of d.params.properties) (props[d.params.playerId] ??= {})[p.name] = p.value; if (d.method === 'Media.playerErrorsRaised' || d.method === 'Media.playerMessagesLogged') for (const x of d.params.errors ?? d.params.messages) if (/decod|gpu|hardware|fallback|error/i.test(JSON.stringify(x))) console.log('msg', JSON.stringify(x).slice(0, 220)); };
+await new Promise(r => ws.onopen = r); ws.send(JSON.stringify({ id: ++id, method: 'Media.enable' })); await new Promise(r => setTimeout(r, 3000));
+for (const p of Object.values(props)) console.log(Object.entries(p).filter(([k]) => /decoder|platform|codec|resolution|tracks|renderer/i.test(k)).map(([k, v]) => k + '=' + String(v).slice(0, 260)).join('\n') + '\n--');
+process.exit(0);
