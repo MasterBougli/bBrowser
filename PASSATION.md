@@ -57,7 +57,7 @@ Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 - **Vraie mise à jour** : une copie 0.1.0 a trouvé la 0.2.0 sur GitHub et l'a installée, avec la bonne empreinte.
 - **Notifications Windows** : vues en vrai.
 
-La première version publiée est la **0.2.0**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, puis **0.2.1**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
