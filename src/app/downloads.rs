@@ -24,7 +24,7 @@ impl App {
         match state {
             DownloadState::Completed => {
                 self.set_status(&tr!("downloaded", name = name));
-                self.notified_download = Some(path.clone());
+                self.notified = Some(Notified::Download(path.clone()));
                 self.notify(tr!("download_finished"), &name);
                 self.last_download = Some(path);
                 self.ui.set_download_done(true);

@@ -120,6 +120,8 @@ pub enum Event {
     /// The browser process ended after its last WebView was closed.
     EngineEnded,
     ViewCreated { tab: TabId, result: Result<ICoreWebView2Controller, String>, new_window: Option<NewWindowRequest> },
+    /// The tab's new view runs our scripts from now on, so its page can load.
+    ViewReady(TabId),
     ExtensionsListed(Result<Vec<ExtensionInfo>, String>),
     ExtensionInstalled { folder: String, result: Result<ExtensionInfo, String> },
     /// A store download finished; the payload is the unpacked folder name.
@@ -127,6 +129,8 @@ pub enum Event {
     ExtensionChanged(Result<(), String>),
     /// The docked DevTools controller finished being created.
     DevtoolsViewCreated(Result<ICoreWebView2Controller, String>),
+    /// The same as `ViewReady`, for the docked DevTools.
+    DevtoolsReady,
     /// The hidden WebView that gives the extensions page a profile finished being created.
     ExtensionHostCreated(Result<ICoreWebView2Controller, String>),
     /// Every WebView2 process, with the pages each renderer runs frames of.
@@ -155,9 +159,18 @@ pub enum UpdateStep {
     Downloading(String),
     /// That release is staged for the next start.
     Ready(String),
+    /// It cannot be installed without the user, and why.
+    ByHand { version: String, reason: String },
     UpToDate,
     /// What went wrong, as the settings page shows it.
     Failed(String),
+}
+
+/// What the last Windows notification was about, so a click on it leads there.
+enum Notified {
+    Download(PathBuf),
+    /// A version to install by hand.
+    Release,
 }
 
 #[derive(Debug)]
@@ -210,6 +223,8 @@ pub enum UiEvent {
     RestartToUpdate,
     /// The settings page's 檢查更新.
     CheckUpdate,
+    /// See the page of a version that has to be installed by hand.
+    OpenRelease,
     SaveSettings(SettingsData),
     SetSwitch(String, bool),
     DismissNotice,
@@ -308,7 +323,14 @@ pub fn run() {
         }
     };
 
+    for error in i18n::load(&paths.root.join("lang")) {
+        log!("cannot read a language file: {error}");
+    }
+    let language = Config::load(&paths.config()).unwrap_or_default().language;
+    i18n::select(&language, &platform::ui_language());
+
     // Install a build downloaded last time, before any window or WebView2 exists.
+    let mut update_blocked = None;
     if let Ok(exe) = std::env::current_exe() {
         match update::apply_staged(&paths.root, &exe) {
             update::Applied::Replaced => {
@@ -316,10 +338,14 @@ pub fn run() {
                 // Let go of the single-instance mutex first: if the new build got there while we
                 // still held it, it would take itself for a second launch and exit.
                 drop(instance);
-                let _ = std::process::Command::new(&exe).spawn();
+                // The address this start was asked to open goes along.
+                let _ = std::process::Command::new(&exe).args(std::env::args_os().skip(1)).spawn();
                 return;
             }
-            update::Applied::Failed(e) => log!("update not installed: {e}"),
+            update::Applied::Failed(e) => {
+                log!("update not installed: {e}");
+                update_blocked = Some(e);
+            }
             update::Applied::Nothing => {}
         }
     }
@@ -327,12 +353,6 @@ pub fn run() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
-
-    for error in i18n::load(&paths.root.join("lang")) {
-        log!("cannot read a language file: {error}");
-    }
-    let language = Config::load(&paths.config()).unwrap_or_default().language;
-    i18n::select(&language, &platform::ui_language());
 
     // Apply queued imports before WebView2 locks its own databases.
     apply_pending_password_imports(&paths);
@@ -361,6 +381,7 @@ pub fn run() {
 
     let mut app = App::new(ui.clone_strong(), paths, launch_url);
     app.cookies_from = cookies_from;
+    app.update_blocked = update_blocked;
     app.set_import_report(import_report);
     APP.with(|cell| *cell.borrow_mut() = Some(app));
 
@@ -543,8 +564,7 @@ struct App {
     minimized: bool,
     /// The window is closed; only the icon near the clock is left.
     in_tray: bool,
-    /// The download the last notification was about.
-    notified_download: Option<PathBuf>,
+    notified: Option<Notified>,
     /// The active page asked for full screen (a video player).
     page_fullscreen: bool,
     /// The user pressed F11.
@@ -603,6 +623,12 @@ struct App {
     restart: bool,
     /// An update check (and download) is running in the background.
     update_checking: bool,
+    /// When to look for a new version next.
+    update_due_ms: u64,
+    /// Why the version downloaded last time could not be installed as bBrowser started.
+    update_blocked: Option<String>,
+    /// The version the user was told to install by hand.
+    update_told: String,
     /// Page downloads still running, by id.
     downloads_running: HashSet<u64>,
     /// Where the last finished download was saved.

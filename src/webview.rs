@@ -701,13 +701,26 @@ impl WebView {
         }
     }
 
-    /// Runs `script` at the start of every document this view loads from now on.
-    pub fn add_startup_script(&self, script: &str) {
-        unsafe {
-            let _ = self.core.AddScriptToExecuteOnDocumentCreated(
-                &HSTRING::from(script),
-                None::<&ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>,
-            );
+    /// Runs `script` at the start of every document this view loads once `ready` is called. A page
+    /// opened without waiting for that sometimes comes without the script.
+    pub fn add_startup_script(&self, script: &str, ready: impl FnOnce() + 'static) {
+        let ready = Rc::new(Cell::new(Some(ready)));
+        let when_added = ready.clone();
+        let handler = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |result, _| {
+            if let Err(e) = result {
+                log!("a startup script was refused: {}", hresult_message(&e));
+            }
+            if let Some(ready) = when_added.take() {
+                ready();
+            }
+            Ok(())
+        }));
+        if let Err(e) = unsafe { self.core.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &handler) } {
+            log!("cannot add a startup script: {}", hresult_message(&e));
+            // Better the page without it than no page.
+            if let Some(ready) = ready.take() {
+                ready();
+            }
         }
     }
 
@@ -745,6 +758,16 @@ impl WebView {
     pub fn set_bounds(&self, bounds: RECT) {
         unsafe {
             let _ = self.controller.SetBounds(bounds);
+        }
+    }
+
+    /// Puts the page in this window, if it is in another.
+    pub fn set_parent(&self, window: HWND) {
+        let mut current = HWND::default();
+        unsafe {
+            if self.controller.ParentWindow(&mut current).is_ok() && current != window {
+                let _ = self.controller.SetParentWindow(window);
+            }
         }
     }
 

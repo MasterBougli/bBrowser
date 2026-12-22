@@ -52,7 +52,7 @@ pub struct Config {
     pub docked_devtools: bool,
     /// Which side of the page docked DevTools are on.
     pub devtools_dock: DevtoolsDock,
-    /// Check GitHub for a newer release at startup and stage it for the next start.
+    /// Check GitHub for a newer release now and then, and stage it for the next start.
     pub auto_update: bool,
     /// Serve an MCP endpoint so an LLM can drive the browser. Needs a restart.
     pub mcp_enabled: bool,
@@ -101,7 +101,7 @@ impl Default for Config {
             video_decoding: VideoDecoding::Gpu,
             docked_devtools: false,
             devtools_dock: DevtoolsDock::Bottom,
-            auto_update: false,
+            auto_update: true,
             mcp_enabled: false,
             mcp_host: "127.0.0.1".into(),
             mcp_port: 0,
@@ -169,6 +169,8 @@ impl Config {
         if self.save_memory {
             // Measured on a YouTube video in 1080p: 70 MB less in the page, for the same processor use.
             js_flags.push("--optimize-for-size");
+            // The engine's newer way of drawing pages: about 27 MB less without it, on the same video.
+            disabled.push("SkiaGraphite");
         }
         let mut args = Vec::new();
         if self.disable_gpu {
@@ -252,7 +254,7 @@ mod tests {
         // The engine only reads the last switch of a name.
         let extra_browser_args = "--disable-features=Mine --js-flags=--trace".into();
         let args = Config { extra_browser_args, ..Config::default() }.browser_args();
-        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,Mine"));
+        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,SkiaGraphite,Mine"));
         assert!(args.contains("--js-flags=\"--optimize-for-size --trace\""));
 
         // Only the choice of the processor takes videos away from the graphics card.

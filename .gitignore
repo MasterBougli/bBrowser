@@ -4,3 +4,4 @@
 /app
 *.log
 mcp-url.txt
+__pycache__/

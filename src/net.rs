@@ -126,7 +126,15 @@ fn send(url: &str, accept: &str, follow_redirects: bool) -> Result<Response, Str
 /// Fetches a URL, following redirects (WinHTTP does that by default).
 /// `max_bytes` caps the download so a bad URL cannot fill the disk.
 pub fn get(url: &str, accept: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+    get_if_found(url, accept, max_bytes)?.ok_or_else(|| tr!("server_answered_http", status = 404))
+}
+
+/// Like [`get`], with `None` when the server has nothing at this address.
+pub fn get_if_found(url: &str, accept: &str, max_bytes: usize) -> Result<Option<Vec<u8>>, String> {
     let response = send(url, accept, true)?;
+    if response.status == 404 {
+        return Ok(None);
+    }
     if !(200..300).contains(&response.status) {
         return Err(tr!("server_answered_http", status = response.status));
     }
@@ -153,7 +161,7 @@ pub fn get(url: &str, accept: &str, max_bytes: usize) -> Result<Vec<u8>, String>
                 return Err(tr!("content_over_byte_limit", max_bytes = max_bytes));
             }
         }
-        Ok(body)
+        Ok(Some(body))
     }
 }
 

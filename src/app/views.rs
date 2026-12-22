@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// Where a page waits in the picture-in-picture window: far beyond its right edge, with a usual size,
+/// as the main window has none to give while it is minimized.
+const PAGE_BESIDE_PIP: RECT = RECT { left: 16_000, top: 0, right: 17_280, bottom: 720 };
+
 impl App {
     /// Creates the WebView for a tab that shows a web page but has none yet.
     pub(super) fn ensure_view(&mut self, idx: usize) {
@@ -81,18 +85,15 @@ impl App {
                     view.set_muted(true);
                 }
                 view.set_dark(self.cfg.dark_mode);
-                view.add_startup_script(&self.cfg.youtube.startup_script(self.cfg.adblock));
-                match new_window {
+                let core = view.core.clone();
+                view.add_startup_script(&self.cfg.youtube.startup_script(self.cfg.adblock), move || match new_window {
                     // The page's window.open() gets this WebView, so window.opener keeps working.
                     Some(req) => unsafe {
-                        let _ = req.args.SetNewWindow(&view.core);
+                        let _ = req.args.SetNewWindow(&core);
                         let _ = req.deferral.Complete();
                     },
-                    None => {
-                        let url = self.tabs[idx].url.clone();
-                        view.navigate(&url);
-                    }
-                }
+                    None => post(Event::ViewReady(id)),
+                });
                 let tab = &mut self.tabs[idx];
                 tab.view = Some(view);
                 tab.suspended = false;
@@ -119,6 +120,14 @@ impl App {
         self.apply_policy(None);
     }
 
+    /// The scripts of a new view are in place: its page can load.
+    pub(super) fn on_view_ready(&self, id: TabId) {
+        let Some(tab) = self.index_of(id).map(|i| &self.tabs[i]).filter(|t| page_of(&t.url) == Page::Web) else { return };
+        if let Some(view) = &tab.view {
+            view.navigate(&tab.url);
+        }
+    }
+
     pub(super) fn web_shown(&self) -> bool {
         self.page() == Page::Web && !self.suggestions_open && !self.minimized && !self.in_tray
     }
@@ -129,8 +138,20 @@ impl App {
         let show = self.web_shown();
         let bounds = self.web_view_bounds();
         let mut active_controller = None;
+        let window_gone = self.minimized || self.in_tray;
         for (i, tab) in self.tabs.iter().enumerate() {
             let Some(view) = &tab.view else { continue };
+            // The engine takes a page for hidden when its window is minimized, and stops drawing the
+            // video. The page whose player is in the small window waits there instead, out of sight.
+            if let Some(pip) = self.pip_window_of(tab.id).filter(|_| window_gone) {
+                view.set_parent(pip);
+                view.set_bounds(PAGE_BESIDE_PIP);
+                view.set_visible(true);
+                continue;
+            }
+            if let Some(main) = self.hwnd {
+                view.set_parent(main);
+            }
             if i == self.active {
                 trace!("layout: tab {} at {:?}, shown={show}", tab.id, (bounds.left, bounds.top, bounds.right, bounds.bottom));
                 view.set_bounds(bounds);

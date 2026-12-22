@@ -16,6 +16,7 @@ export component SettingsPage inherits Rectangle {
     in property <string> mcp-url;
     callback open-data-folder();
     callback open-log-file();
+    callback open-release();
     callback restart-to-update();
     callback save-settings(SettingsData);
     in property <SettingsData> settings;
@@ -25,6 +26,7 @@ export component SettingsPage inherits Rectangle {
     callback show-page(Page);
     in property <bool> update-checking;
     in property <string> update-downloaded;
+    in property <bool> update-by-hand;
     in property <string> update-status;
 
     settings-page := Rectangle {
@@ -502,6 +504,13 @@ export component SettingsPage inherits Rectangle {
                         SettingRow {
                             label: T.current-version + root.app-version;
                             sub: root.update-status;
+                            if root.update-by-hand: PillButton {
+                                text: T.see-new-version;
+                                primary: true;
+                                clicked => {
+                                    root.open-release();
+                                }
+                            }
                             if root.update-downloaded == "": PillButton {
                                 text: root.update-checking ? T.checking : T.check-for-updates;
                                 enabled: !root.update-checking;

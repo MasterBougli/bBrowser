@@ -96,10 +96,7 @@ impl App {
         // DevTools gets a dummy tab id (0) — it never participates in the memory policy.
         match result.and_then(|c| WebView::attach(c, &env, 0, None).map_err(|e| e.message().to_string())) {
             Ok(view) => {
-                view.add_startup_script(devtools::FRONTEND_DEFAULTS_SCRIPT);
-                if let Some(url) = self.pending_devtools_url.take() {
-                    view.navigate(&url);
-                }
+                view.add_startup_script(devtools::FRONTEND_DEFAULTS_SCRIPT, || post(Event::DevtoolsReady));
                 self.devtools_view = Some(view);
                 self.layout_views();
             }
@@ -109,6 +106,13 @@ impl App {
                 self.ui.set_devtools_open(false);
                 self.with_active_view(WebView::open_devtools_window);
             }
+        }
+    }
+
+    /// The script of the DevTools view is in place: its page can load.
+    pub(super) fn on_devtools_ready(&mut self) {
+        if let (Some(view), Some(url)) = (&self.devtools_view, self.pending_devtools_url.take()) {
+            view.navigate(&url);
         }
     }
 

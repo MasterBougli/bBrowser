@@ -58,6 +58,8 @@ export component AppWindow inherits Window {
     in property <string> notice;
     // The notice is about a downloaded update, so it offers to restart into it.
     in property <bool> update-ready;
+    // The notice is about a version to install by hand, so it offers to see its page.
+    in property <bool> notice-by-hand;
     // "搜尋 Google 或輸入網址", or without the engine when it isn't a known one.
     in property <string> search-hint: T.search-or-enter-address;
     in property <SettingsData> settings;
@@ -86,6 +88,8 @@ export component AppWindow inherits Window {
     in property <bool> update-checking;
     // The version downloaded and waiting for a restart, or "".
     in property <string> update-downloaded;
+    // A newer version exists but cannot be installed without the user.
+    in property <bool> update-by-hand;
     // The toolbar's download button: there once a page downloaded something this session.
     in property <bool> downloads-visible;
     in property <bool> downloading;
@@ -171,6 +175,7 @@ export component AppWindow inherits Window {
     callback restart-to-update();
     // The settings page's 檢查更新.
     callback check-update();
+    callback open-release();
     callback save-settings(SettingsData);
     callback set-switch(string, bool);
     callback dismiss-notice();
@@ -844,8 +849,21 @@ export component AppWindow inherits Window {
                         }
                     }
 
+                    if root.notice-by-hand: VerticalLayout {
+                        alignment: center;
+                        PillButton {
+                            text: T.see-new-version;
+                            primary: true;
+                            clicked => {
+                                root.open-release();
+                                root.dismiss-notice();
+                            }
+                        }
+                    }
+
                     IconButton {
                         icon: Icons.close;
+                        icon-color: #3d2e00;
                         size: 28px;
                         icon-size: 18px;
                         clicked => {
@@ -1145,6 +1163,9 @@ export component AppWindow inherits Window {
                     open-data-folder() => {
                         root.open-data-folder();
                     }
+                    open-release() => {
+                        root.open-release();
+                    }
                     open-log-file() => {
                         root.open-log-file();
                     }
@@ -1160,6 +1181,7 @@ export component AppWindow inherits Window {
                     }
                     update-checking: root.update-checking;
                     update-downloaded: root.update-downloaded;
+                    update-by-hand: root.update-by-hand;
                     update-status: root.update-status;
                 }
             }

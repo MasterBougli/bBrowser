@@ -75,7 +75,7 @@ impl App {
             session_dirty: false,
             minimized: false,
             in_tray: false,
-            notified_download: None,
+            notified: None,
             page_fullscreen: false,
             user_fullscreen: false,
             forget_session: false,
@@ -110,6 +110,9 @@ impl App {
             logged_window_state: String::new(),
             restart: false,
             update_checking: false,
+            update_due_ms: 0,
+            update_blocked: None,
+            update_told: String::new(),
             downloads_running: HashSet::new(),
             last_download: None,
         };
@@ -146,9 +149,6 @@ impl App {
         app.ui.set_window_maximized(app.ui.window().is_maximized());
         app.refresh_bookmarks();
         app.activate(active);
-        if app.cfg.auto_update {
-            app.check_for_update();
-        }
         app
     }
 
@@ -163,6 +163,8 @@ impl App {
             Event::InitNative => self.init_native(),
             Event::EnvironmentReady(result) => self.on_environment(result),
             Event::ViewCreated { tab, result, new_window } => self.on_view_created(tab, result, new_window),
+            Event::ViewReady(tab) => self.on_view_ready(tab),
+            Event::DevtoolsReady => self.on_devtools_ready(),
             Event::ExtensionsListed(result) => self.on_extensions_listed(result),
             Event::ExtensionInstalled { folder, result } => self.on_extension_installed(folder, result),
             Event::ExtensionDownloaded(result) => self.on_extension_downloaded(result),

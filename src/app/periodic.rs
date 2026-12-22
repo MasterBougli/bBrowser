@@ -3,6 +3,32 @@
 use super::*;
 
 impl App {
+    /// Notices that the window was minimized or came back.
+    pub(super) fn sync_minimized(&mut self) {
+        let minimized = self.ui.window().is_minimized();
+        if minimized == self.minimized {
+            return;
+        }
+        self.minimized = minimized;
+        // A minimized browser lets the visible page trim its memory too, unless its video goes on in
+        // picture-in-picture.
+        if let Some(tab) = self.tabs.get(self.active) {
+            if let Some(view) = &tab.view {
+                view.set_low_memory(minimized && !tab.pip);
+            }
+        }
+        self.layout_views();
+        if !minimized {
+            // The software renderer can come back from minimize with stale chrome (the toolbar
+            // area goes blank), so force a full repaint.
+            self.ui.window().request_redraw();
+            if let Some(hwnd) = self.hwnd {
+                win::repaint_all(hwnd);
+                win::restore_page_focus(hwnd);
+            }
+        }
+    }
+
     pub(super) fn tick(&mut self) {
         // Ticks come every 2 s; a long gap means the UI thread was stuck (or a menu was open, or
         // the PC slept). A stuck window is what Windows grays out or drops from its lists.
@@ -12,6 +38,7 @@ impl App {
         }
         self.last_tick_ms = now;
         self.update_filters_if_due();
+        self.update_if_due();
         self.drop_orphan_pip_window(None);
         self.hurry_ending_engine();
         if let Some(hwnd) = self.hwnd {
@@ -22,24 +49,7 @@ impl App {
             }
         }
 
-        let minimized = self.ui.window().is_minimized();
-        if minimized != self.minimized {
-            self.minimized = minimized;
-            // A minimized browser lets the visible page trim its memory too.
-            if let Some(view) = self.tabs.get(self.active).and_then(|t| t.view.as_ref()) {
-                view.set_low_memory(minimized);
-            }
-            self.layout_views();
-            if !minimized {
-                // The software renderer can come back from minimize with stale chrome (the toolbar
-                // area goes blank), so force a full repaint.
-                self.ui.window().request_redraw();
-                if let Some(hwnd) = self.hwnd {
-                    win::repaint_all(hwnd);
-                    win::restore_page_focus(hwnd);
-                }
-            }
-        }
+        self.sync_minimized();
 
         let maximized = self.ui.window().is_maximized();
         if maximized != self.ui.get_window_maximized() {

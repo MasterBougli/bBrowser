@@ -53,6 +53,7 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     ui.on_make_default_browser(|| ui_post(UiEvent::MakeDefaultBrowser));
     ui.on_restart_to_update(|| ui_post(UiEvent::RestartToUpdate));
     ui.on_check_update(|| ui_post(UiEvent::CheckUpdate));
+    ui.on_open_release(|| ui_post(UiEvent::OpenRelease));
     ui.on_save_settings(|s| ui_post(UiEvent::SaveSettings(s)));
     ui.on_set_switch(|key, on| ui_post(UiEvent::SetSwitch(key.to_string(), on)));
     ui.on_dismiss_notice(|| ui_post(UiEvent::DismissNotice));
@@ -224,11 +225,17 @@ impl App {
                 self.quit("restarting to install the downloaded update");
             }
             UiEvent::CheckUpdate => self.check_for_update(),
+            UiEvent::OpenRelease => self.open_release_page(),
             UiEvent::DismissNotice => {
                 self.ui.set_notice(SharedString::new());
                 self.ui.set_update_ready(false);
+                self.ui.set_notice_by_hand(false);
             }
-            UiEvent::GeometryChanged => self.layout_views(),
+            UiEvent::GeometryChanged => {
+                // Minimizing and restoring change the size too, and need not wait for the next tick.
+                self.sync_minimized();
+                self.layout_views();
+            }
             UiEvent::ToggleDevtools => self.toggle_devtools(),
             UiEvent::DockDevtools(side) => self.set_devtools_side(devtools_dock(side)),
             UiEvent::MinimizeWindow => self.ui.window().set_minimized(true),

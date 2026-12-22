@@ -14,6 +14,7 @@ L'interface est native ([Slint](https://slint.dev)) et les pages sont affichées
 - **Anti-pub intégré**, sans extension : les listes et les scripts d'uBlock Origin, exécutés par un moteur en Rust.
 - **YouTube à ta façon** : masque les Shorts, le chat, les écrans de fin… et lis une playlist à l'envers.
 - **Icône près de l'horloge** et notifications Windows des sites et des téléchargements.
+- **Mises à jour automatiques** depuis GitHub, avec une notification quand l'installation doit se faire à la main.
 - **Plusieurs langues** : un fichier par langue dans [`lang`](lang), modifiable avec un simple éditeur de texte.
 - **Extensions** du Chrome Web Store et des modules Edge.
 - Onglets épinglés et privés, historique, favoris avec dossiers, gestionnaire de mots de passe, mode sombre.

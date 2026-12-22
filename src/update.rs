@@ -9,14 +9,18 @@ use std::path::{Path, PathBuf};
 use crate::i18n::tr;
 
 /// Where releases are published.
-pub const RELEASES_API: &str = "https://api.github.com/repos/MasterBougli/bBrowser/releases/latest";
+const RELEASES_API: &str = "https://api.github.com/repos/MasterBougli/bBrowser/releases/latest";
+/// The same for people, when the update has to be done by hand.
+pub const RELEASES_PAGE: &str = "https://github.com/MasterBougli/bBrowser/releases/latest";
 
 /// A release newer than what is running.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Available {
     pub version: String,
-    /// Direct download URL of the bare `bBrowser.exe` asset.
-    pub exe_url: String,
+    /// Direct download URL of the bare `bBrowser.exe` asset, if the release has one.
+    pub exe_url: Option<String>,
+    /// What GitHub says the SHA-256 of that file is, in lowercase hexadecimal.
+    pub sha256: Option<String>,
 }
 
 /// Splits "v1.2.3" into numbers, ignoring anything that is not a number.
@@ -46,8 +50,8 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     false
 }
 
-/// Reads a GitHub "latest release" response, returning it only when it is newer than `current`
-/// and carries a plain `.exe` asset (the zip is for people, the exe is for the updater).
+/// Reads a GitHub "latest release" response, returning it only when it is newer than `current`.
+/// The updater needs its plain `.exe` asset; the zip is for people.
 pub fn parse_release(json: &str, current: &str) -> Option<Available> {
     let value: serde_json::Value = serde_json::from_str(json).ok()?;
     if value.get("draft").and_then(serde_json::Value::as_bool).unwrap_or(false) {
@@ -57,20 +61,26 @@ pub fn parse_release(json: &str, current: &str) -> Option<Available> {
     if !is_newer(&version, current) {
         return None;
     }
-    let exe_url = value
-        .get("assets")?
-        .as_array()?
-        .iter()
-        .find(|asset| {
-            asset
-                .get("name")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(|name| name.eq_ignore_ascii_case("bBrowser.exe"))
-        })?
-        .get("browser_download_url")?
-        .as_str()?
-        .to_string();
-    Some(Available { version, exe_url })
+    let exe = value.get("assets").and_then(serde_json::Value::as_array).into_iter().flatten().find(|asset| {
+        asset
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|name| name.eq_ignore_ascii_case("bBrowser.exe"))
+    });
+    let text = |key: &str| exe.and_then(|asset| asset.get(key)).and_then(serde_json::Value::as_str);
+    Some(Available {
+        version,
+        exe_url: text("browser_download_url").map(str::to_string),
+        sha256: text("digest").and_then(|d| d.strip_prefix("sha256:")).map(str::to_ascii_lowercase),
+    })
+}
+
+/// Whether the program can be replaced: its folder may be one only an administrator writes to.
+pub fn can_replace(exe: &Path) -> Result<(), String> {
+    let probe = exe.with_extension("probe");
+    std::fs::write(&probe, b"").map_err(|e| tr!("program_folder_read_only", e = e))?;
+    let _ = std::fs::remove_file(&probe);
+    Ok(())
 }
 
 /// Where a downloaded build waits for the next start.
@@ -113,6 +123,7 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
 
     let retired = retired_exe(exe);
     if let Err(e) = std::fs::rename(exe, &retired) {
+        let _ = std::fs::remove_file(&staged);
         return Applied::Failed(tr!("cannot_move_old_version", e = e));
     }
     match std::fs::rename(&staged, exe).or_else(|_| std::fs::copy(&staged, exe).map(|_| ())) {
@@ -123,6 +134,7 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
         Err(e) => {
             // Put the old one back so the browser still starts.
             let _ = std::fs::rename(&retired, exe);
+            let _ = std::fs::remove_file(&staged);
             Applied::Failed(tr!("cannot_install_new_version", e = e))
         }
     }
@@ -131,10 +143,14 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
 /// Downloads `release` into the staging slot. Windows-only: it needs WinHTTP.
 #[cfg(windows)]
 pub fn download(release: &Available, data_dir: &Path) -> Result<(), String> {
+    let url = release.exe_url.as_deref().ok_or(tr!("release_without_program"))?;
     // 200 MB is far more than the real binary and still bounded.
-    let bytes = crate::net::get(&release.exe_url, "application/octet-stream", 200 * 1024 * 1024)?;
+    let bytes = crate::net::get(url, "application/octet-stream", 200 * 1024 * 1024)?;
     if bytes.len() < 1024 || &bytes[..2] != b"MZ" {
         return Err(tr!("downloaded_file_not_windows_program").into());
+    }
+    if release.sha256.as_ref().is_some_and(|expected| sha256(&bytes).as_ref() != Some(expected)) {
+        return Err(tr!("downloaded_file_damaged").into());
     }
     let staged = staged_exe(data_dir);
     if let Some(parent) = staged.parent() {
@@ -143,12 +159,23 @@ pub fn download(release: &Available, data_dir: &Path) -> Result<(), String> {
     crate::paths::write_atomic(&staged, &bytes).map_err(|e| tr!("cannot_write_update", e = e))
 }
 
+/// In lowercase hexadecimal; `None` if Windows cannot compute it.
+#[cfg(windows)]
+fn sha256(bytes: &[u8]) -> Option<String> {
+    use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
+    let mut hash = [0u8; 32];
+    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, bytes, &mut hash) }.is_ok().then(|| hash.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// Asks GitHub whether there is a newer release. Windows-only: it needs WinHTTP.
 #[cfg(windows)]
 pub fn check(current: &str) -> Result<Option<Available>, String> {
-    let body = crate::net::get(RELEASES_API, "application/vnd.github+json", 4 * 1024 * 1024)?;
-    let text = String::from_utf8_lossy(&body);
-    Ok(parse_release(&text, current))
+    // Only builds for trying things out may be sent elsewhere.
+    let elsewhere = std::env::var("BBROWSER_RELEASES").ok().filter(|_| cfg!(debug_assertions));
+    let address = elsewhere.as_deref().unwrap_or(RELEASES_API);
+    // GitHub answers 404 as long as nothing was released.
+    let body = crate::net::get_if_found(address, "application/vnd.github+json", 4 * 1024 * 1024)?;
+    Ok(body.and_then(|body| parse_release(&String::from_utf8_lossy(&body), current)))
 }
 
 #[cfg(test)]
@@ -174,14 +201,14 @@ mod tests {
         "draft": false,
         "assets": [
             {"name": "bBrowser-windows-x64.zip", "browser_download_url": "https://x/zip"},
-            {"name": "bBrowser.exe", "browser_download_url": "https://x/exe"}
+            {"name": "bBrowser.exe", "browser_download_url": "https://x/exe", "digest": "sha256:AB12"}
         ]
     }"#;
 
     #[test]
     fn picks_the_exe_asset_of_a_newer_release() {
         let found = parse_release(RELEASE, "0.1.0").unwrap();
-        assert_eq!(found, Available { version: "v0.3.0".into(), exe_url: "https://x/exe".into() });
+        assert_eq!(found, Available { version: "v0.3.0".into(), exe_url: Some("https://x/exe".into()), sha256: Some("ab12".into()) });
     }
 
     #[test]
@@ -191,12 +218,26 @@ mod tests {
     }
 
     #[test]
-    fn ignores_drafts_and_releases_without_an_exe() {
+    fn ignores_drafts_and_tells_of_releases_without_an_exe() {
         let draft = RELEASE.replace("\"draft\": false", "\"draft\": true");
         assert!(parse_release(&draft, "0.1.0").is_none());
         let zip_only = r#"{"tag_name":"v9.0.0","assets":[{"name":"x.zip","browser_download_url":"https://x/zip"}]}"#;
-        assert!(parse_release(zip_only, "0.1.0").is_none());
+        assert_eq!(parse_release(zip_only, "0.1.0"), Some(Available { version: "v9.0.0".into(), exe_url: None, sha256: None }));
         assert!(parse_release("not json", "0.1.0").is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn hashes_like_everyone_else() {
+        assert_eq!(sha256(b"abc").unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+
+    #[test]
+    fn tells_a_folder_it_cannot_write_to() {
+        let dir = scratch("probe");
+        assert_eq!(can_replace(&dir.join("bBrowser.exe")), Ok(()));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "nothing is left behind");
+        assert!(can_replace(&dir.join("missing").join("bBrowser.exe")).is_err());
     }
 
     fn scratch(name: &str) -> PathBuf {

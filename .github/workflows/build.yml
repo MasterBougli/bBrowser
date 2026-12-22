@@ -27,6 +27,14 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # A program that takes itself for an older version than its tag would update itself forever.
+      - name: Check that the tag is the version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, but Cargo.toml says $version" }
+
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
 

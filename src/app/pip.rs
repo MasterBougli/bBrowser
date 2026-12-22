@@ -52,7 +52,7 @@ impl App {
             other => {
                 log!("tab {id}: picture-in-picture failed: {other}");
                 if other.starts_with("plain:") {
-                    self.pip_window = None;
+                    self.drop_pip_window();
                     self.ask_for_pip(idx, false);
                 } else {
                     self.set_status(tr!("picture_picture_could_not_open"));
@@ -107,7 +107,7 @@ impl App {
             }
             Err(e) => {
                 log!("cannot show the picture-in-picture window: {e}");
-                self.pip_window = None;
+                self.drop_pip_window();
                 req.complete_handled();
             }
         }
@@ -148,19 +148,30 @@ impl App {
     }
 
     fn forget_pip_window(&mut self) {
-        let Some(pip) = self.pip_window.take() else { return };
+        let Some(pip) = &self.pip_window else { return };
         self.cfg.pip_place = pip.window.place().or(self.cfg.pip_place);
         let _ = self.cfg.save(&self.paths.config());
         if let Some(idx) = self.index_of(pip.tab) {
             self.tabs[idx].pip = false;
         }
-        drop(pip);
+        self.drop_pip_window();
+    }
+
+    fn drop_pip_window(&mut self) {
+        let pip = self.pip_window.take();
+        // The page may be waiting in that window, and would be destroyed with it: it leaves first.
         self.layout_views();
+        drop(pip);
+    }
+
+    /// The full window, if it shows this tab's player.
+    pub(super) fn pip_window_of(&self, id: TabId) -> Option<HWND> {
+        self.pip_window.as_ref().filter(|p| p.tab == id).map(|p| p.window.hwnd)
     }
 
     /// Whether the full window shows this tab's player: its page must then keep running as if seen.
     pub(super) fn shows_in_pip_window(&self, id: TabId) -> bool {
-        self.pip_window.as_ref().is_some_and(|p| p.tab == id)
+        self.pip_window_of(id).is_some()
     }
 
     /// Whether the tab must be left running because its video plays in picture-in-picture. The

@@ -19,9 +19,15 @@ impl App {
             TrayEvent::Menu => self.tray_menu(),
             TrayEvent::NotificationClicked => {
                 self.show_window();
-                // Its folder, not the file: a click must not start a program.
-                if let Some(folder) = self.notified_download.take().as_deref().and_then(Path::parent) {
-                    win::shell_open(folder);
+                match self.notified.take() {
+                    // Its folder, not the file: a click must not start a program.
+                    Some(Notified::Download(file)) => {
+                        if let Some(folder) = file.parent() {
+                            win::shell_open(folder);
+                        }
+                    }
+                    Some(Notified::Release) => self.open_release_page(),
+                    None => {}
                 }
             }
         }

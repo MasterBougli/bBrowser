@@ -21,7 +21,9 @@ Ses demandes, avec les décisions prises :
 | « Il faut les redev en Rust » | Logique et réglages en Rust. Seul ce qui modifie la page YouTube reste un petit script, une page n'accepte rien d'autre |
 | Moins de 500 Mo avec une vidéo YouTube | Annoncé comme prioritaire, voir plus bas |
 | Notifications et icône près de l'horloge | Faites. L'icône est activée par défaut (`tray_icon = true`) et la croix ferme complètement bBrowser |
-| Choisir GPU ou processeur pour décoder les vidéos | Voir « En cours » |
+| Choisir GPU ou processeur pour décoder les vidéos | Fait, la carte graphique par défaut |
+| Mises à jour automatiques, ou une notification si c'est impossible | Fait, activé par défaut |
+| Le PiP ne doit pas se couper quand la fenêtre est réduite | Corrigé |
 | Maquettes de l'interface par ChatGPT | Le prompt est dans `design/PROMPT-CHATGPT.md`. L'interface sera refaite quand il enverra les maquettes |
 
 Ses réglages Unhook, à remettre dans `config.toml` sur un nouveau PC :
@@ -42,18 +44,17 @@ hide = ["shorts", "cards", "chat", "endscreen", "mixes", "explore", "more_youtub
 - **Icône près de l'horloge** : icône, clic, fermeture vers l'icône et retour.
 - **Import d'Opera GX** : testé sur un vrai profil, en 37 secondes. Favoris, historique, mots de passe, cookies, données de sites, saisie automatique et onglets. Les cartes bancaires sont exclues exprès.
 
-### En cours : choisir GPU ou processeur pour décoder les vidéos
+### Ajouté et vérifié le 22 décembre 2026
 
-- Réglage `video_decoding = "gpu" | "cpu"` dans `src/config.rs`. Le mode processeur ajoute `--disable-accelerated-video-decode`.
-- Deux boutons dans Paramètres, partie Vidéo (`ui/pages/settings.slint`).
-- `src/app/video_decoding.rs` applique le choix sans redémarrer bBrowser : il ferme les pages, attend la fin du processus du moteur, puis en relance un. S'il y a un téléchargement, un texte non envoyé ou un onglet privé, le choix attend le prochain démarrage.
-- Le code est sur la branche `choix-decodage-video`. **Il n'a jamais été compilé ni testé** : l'utilisateur a voulu reprendre sur un autre PC avant la fin de la compilation. `main` ne le contient pas et reste sain.
-- **Commencer par là** : passer sur la branche, lancer `cargo clippy` et `cargo test`, corriger, puis fusionner dans `main`.
-- **À vérifier en vrai** : changer de mode dans les deux sens avec YouTube ouvert, puis contrôler le décodeur avec `tools/essais/media.mjs` (`D3D11VideoDecoder` en mode GPU, un autre en mode processeur).
+Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 
-### Pas encore vu fonctionner
+- **GPU ou processeur pour décoder les vidéos** : réglage `video_decoding`, deux boutons dans Paramètres. `src/app/video_decoding.rs` relance seulement le moteur, en 0,8 seconde environ. S'il y a un téléchargement, un texte non envoyé ou un onglet privé, le choix attend le prochain démarrage.
+- **PiP avec la fenêtre réduite** : l'image devenait noire, car WebView2 cache une page dont la fenêtre est réduite. La page attend maintenant dans la petite fenêtre, hors de vue (`layout_views` dans `src/app/views.rs`), aussi quand bBrowser est fermé vers l'icône.
+- **Mises à jour** : `src/update.rs` et `src/app/updates.rs`. Recherche au démarrage puis toutes les 6 heures, installation au redémarrage. Si c'est impossible, notification Windows et bandeau avec un bouton vers la page de téléchargement, une fois par version. Activé par défaut ; un `config.toml` plus ancien garde `auto_update = false`.
+- **Scripts absents de certaines pages** : une page ouverte sans attendre que ses scripts soient enregistrés venait parfois sans eux (2 fois sur 20), donc avec de l'AV1, des pubs YouTube et les éléments masqués. Elle attend maintenant l'événement `ViewReady` : 40 fois sur 40.
+- **Notifications Windows** : vues en vrai.
 
-- Les notifications Windows : elles étaient coupées dans les réglages du PC de test. bBrowser prévient dans ce cas.
+**Aucune version n'est encore publiée**, donc les mises à jour n'ont rien à trouver. Pour publier : changer `version` dans `Cargo.toml`, puis pousser l'étiquette du même numéro (`v0.2.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
@@ -62,8 +63,6 @@ Sur son PC d'origine, `app/bBrowser.exe` est la version finale du commit `a4e55f
 ### Idées pour la suite
 
 - Refaire l'interface d'après les maquettes.
-- Désactiver `SkiaGraphite` dans le moteur : environ 24 Mo à gagner, pas essayé.
-- `--enable-low-end-device-mode` : même gain que le réglage actuel avec moins de processeur, mais les effets sur la qualité ne sont pas vérifiés.
 - Anti-pub : sélecteur d'élément et choix des listes.
 
 ## Installer sur un nouveau PC
@@ -87,6 +86,7 @@ La première ligne de chaque fichier dit ce qu'il fait. Lire cette ligne avant d
 | L'anti-pub | `src/filters.rs`, `src/app/filter_lists.rs`, `src/adblock.rs`, `assets/filters/` |
 | YouTube | `src/youtube.rs`, `assets/youtube/` |
 | Le PiP | `src/app/pip.rs`, `src/pip_window.rs`, `assets/pip/toggle.js` |
+| Les mises à jour | `src/update.rs`, `src/app/updates.rs` |
 | L'icône et les notifications | `src/tray.rs`, `src/app/tray_icon.rs` |
 | L'import | `src/import/`, `src/app/import_opera.rs`, `src/app/import_page.rs` |
 | Geler et décharger les onglets | `src/tabs.rs`, `src/app/memory_policy.rs` |
@@ -109,11 +109,19 @@ PC avec une GTX 1060, qui ne décode pas l'AV1. Somme de la mémoire privée de 
 | `--force-gpu-mem-available-mb=256` | | la page ne répond plus |
 | Signal de pression mémoire, limite du tampon vidéo, bfcache et processus de réserve coupés | | sans effet |
 
+Sur le second PC (Quadro RTX 6000), les totaux sont plus hauts ; seuls les écarts se comparent :
+
+| Réglage | Écart | Verdict |
+|---|---|---|
+| Sans `SkiaGraphite` | environ 27 Mo de moins | gardé, dans `save_memory` |
+| `--enable-low-end-device-mode` | environ 13 Mo de moins | pas gardé, effets sur la qualité inconnus |
+| `--num-raster-threads=1` | rien de plus | |
+
 YouTube seul occupe la plus grande partie de ce qui reste.
 
 ## Essayer et mesurer
 
-Tout est dans `tools/essais`. Ces outils ont servi pendant tout le projet, mais leurs chemins viennent d'être changés pour marcher sur n'importe quel PC, et ils n'ont pas été relancés depuis. Les essais utilisent un profil neuf dans le dossier temporaire et une copie nommée `bb.exe`, donc jamais le bBrowser ni les données de l'utilisateur.
+Tout est dans `tools/essais`. Les essais utilisent un profil neuf dans le dossier temporaire et une copie nommée `bb.exe`, donc jamais le bBrowser ni les données de l'utilisateur.
 
 ```powershell
 node tools/essais/mesure.mjs "actuel=S:35"
@@ -122,14 +130,19 @@ node tools/essais/mesure.mjs "actuel=S:35"
 - `--garde` laisse la fenêtre ouverte, sur le port 9331. `S:35` attend 35 secondes, `CFG:cle=valeur` change un réglage, `OFF:nom` coupe une fonction du moteur.
 - `cdp.mjs 9331 "<expression ou fichier.js>"` évalue du code dans la page. Les scripts prêts sont dans `tools/essais/page` : pubs, éléments masqués, playlist.
 - `media.mjs` donne le décodeur vidéo, `total.mjs` le détail de la mémoire.
+- `pip.mjs` vérifie le PiP, fenêtre recouverte puis réduite. `MODE=moteur` et `MODE=icone` font les deux autres cas.
+- `decodage.mjs` change de décodeur dans les deux sens avec les boutons des paramètres.
+- `maj.mjs` essaie les mises à jour avec un faux GitHub local ; il lui faut une version debug dans `EXE`. `NOTIF=1` garde une image de la notification.
+- `BBROWSER_ESSAIS` et `PORT_ESSAIS` donnent un autre dossier et un autre port, pour lancer plusieurs copies à la fois.
 - `ui.py list <pid>`, `shot`, `click` et `close` pilotent la fenêtre sans prendre la souris.
 - Fermer avec `taskkill /IM bb.exe /T /F`. Ne jamais arrêter `bBrowser.exe` : c'est celui de l'utilisateur.
 
 Pièges rencontrés :
 
-- Un seul essai à la fois. Sous 1 Go de mémoire libre, les mesures sont fausses et le PC rame.
+- Un seul essai à la fois sur un PC à court de mémoire. Sous 1 Go de mémoire libre, les mesures sont fausses et le PC rame.
 - La première visite de YouTube montre la fenêtre des cookies, qui met la vidéo en pause. Choisir « Tout refuser » dans le profil d'essai.
 - Une fenêtre placée hors de l'écran ne redessine ni l'onglet ni l'adresse. Ce n'est pas un bug.
+- `mesure.mjs` coupe la détection des fenêtres cachées : ne pas s'en servir pour un problème de fenêtre réduite ou recouverte.
 - WebView2 n'écoute que la dernière option d'un même nom. `browser_args` fusionne donc les nôtres et celles de l'utilisateur.
 - L'interface Slint est longue à compiler. Changer un texte de `lang` ne la recompile pas.
 
