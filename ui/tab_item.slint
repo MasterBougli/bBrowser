@@ -1,0 +1,265 @@
+// One tab of the tab strip.
+
+import { T } from "text.slint";
+import { Throbber } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Theme } from "theme.slint";
+import { Page, TabData } from "types.slint";
+
+// One tab's body. The strip places it 3px inside its slot; the active one grows concave feet past
+// both bottom corners so it flows into the toolbar, the way Chrome draws it.
+export component TabItem inherits Rectangle {
+    in property <TabData> tab;
+    in property <bool> active;
+    // Pinned tabs, and background tabs squeezed too narrow for a title, show just the favicon.
+    in property <bool> compact;
+    // Narrow background tabs drop the close button so the favicon keeps its room, as in Chrome.
+    in property <bool> closable: true;
+    // The divider at the right end of the slot (hidden next to the active or hovered tab).
+    in property <bool> separator;
+    out property <bool> hovered: touch.has-hover;
+    // The left button went down / moved / came up; x is the pointer's, in window coordinates, so
+    // it does not shift while the tab itself is being dragged along.
+    callback pressed(length);
+    callback dragged(length);
+    // The button came up (true), or the press was lost and the drag is off (false).
+    callback released(bool);
+    callback close;
+    callback context-menu;
+    callback toggle-mute;
+
+    property <bool> sound: root.tab.audible || root.tab.muted;
+    // A compact tab has no room beside its icon, so the speaker takes the icon's place, as in Chrome.
+    property <bool> sound-in-icon: root.compact && root.sound && !root.tab.loading;
+    // Internal pages show their page's glyph instead of a site icon.
+    property <string> page-icon: root.tab.page == Page.settings ? Icons.tune
+        : root.tab.page == Page.extensions ? Icons.puzzle
+        : root.tab.page == Page.history ? Icons.history
+        : root.tab.page == Page.bookmarks ? Icons.bookmarks
+        : root.tab.page == Page.import ? Icons.import
+        : root.tab.page == Page.passwords ? Icons.key : "";
+
+    // A private tab is dark while in the background; once active it joins the toolbar, which
+    // turns dark with it (Theme.dark).
+    property <bool> dark: root.tab.private && !root.active;
+    // The solid color behind the title, for its fade-out.
+    property <color> fill: root.active ? Theme.surface
+        : root.dark ? (touch.has-hover ? Theme.private-tab-hover : Theme.private-tab)
+        : touch.has-hover ? Theme.tab-hover : Theme.frame;
+
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    // Idle background tabs stay transparent so they never paint over the active tab's flare.
+    background: root.active || root.dark || touch.has-hover ? root.fill : transparent;
+
+    // Measured off Chrome: the foot runs out at about 45° and turns flat at the bottom, ~10px
+    // past the body. A filled Path, since the software renderer caps an 8px box's radius at 4px.
+    if root.active: Path {
+        x: -10px;
+        y: parent.height - 8px;
+        width: 10px;
+        height: 8px;
+        viewbox-width: 10;
+        viewbox-height: 8;
+        commands: "M 10 0 L 4.5 5.5 Q 2.5 8 0 8 L 10 8 Z";
+        fill: Theme.surface;
+    }
+    if root.active: Path {
+        x: parent.width;
+        y: parent.height - 8px;
+        width: 10px;
+        height: 8px;
+        viewbox-width: 10;
+        viewbox-height: 8;
+        commands: "M 0 0 L 5.5 5.5 Q 7.5 8 10 8 L 0 8 Z";
+        fill: Theme.surface;
+    }
+
+    if root.separator: Rectangle {
+        x: parent.width + 2px;
+        y: 6px;
+        width: 1px;
+        height: 16px;
+        background: Theme.separator;
+    }
+
+    // Like Chrome, a tab is selected as the button goes down, so it can be dragged right away.
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.pressed(self.absolute-position.x + self.mouse-x);
+            } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) {
+                root.released(true);
+            } else if (e.kind == PointerEventKind.cancel) {
+                root.released(false);
+            } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) {
+                root.close();
+            } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
+                root.context-menu();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.dragged(self.absolute-position.x + self.mouse-x);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: root.compact ? 0px : 8px;
+        padding-right: root.compact ? 0px : 6px;
+        // Chrome centers tab contents a little above the middle of the body.
+        padding-bottom: 2px;
+        spacing: 8px;
+        alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.stretch;
+
+        Rectangle {
+            width: 16px;
+            if root.tab.loading: Throbber {
+                y: (parent.height - self.height) / 2;
+            }
+            if root.sound-in-icon: Path {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.tab.muted ? Icons.speaker-muted : Icons.speaker;
+                stroke: root.dark ? #d8d8e4 : Theme.icon;
+                stroke-width: 1.5px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+            if !root.tab.loading && !root.sound-in-icon && root.tab.private: Path {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: Icons.private;
+                stroke: root.dark ? #d8d8e4 : Theme.icon;
+                stroke-width: 1.5px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+            if !root.tab.loading && !root.sound-in-icon && !root.tab.private && root.page-icon != "": Path {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.page-icon;
+                stroke: Theme.icon;
+                stroke-width: 1.5px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+            if !root.tab.loading && !root.sound-in-icon && !root.tab.private && root.page-icon == "" && root.tab.favicon.width > 0: Image {
+                y: (parent.height - self.height) / 2;
+                source: root.tab.favicon;
+                width: 16px;
+                height: 16px;
+                image-fit: contain;
+            }
+            if !root.tab.loading && !root.sound-in-icon && !root.tab.private && root.page-icon == "" && root.tab.favicon.width == 0: Path {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: Icons.globe;
+                stroke: Theme.icon;
+                stroke-width: 1.4px;
+                stroke-line-cap: round;
+            }
+            // A discarded tab's icon is washed out, so freed tabs read at a glance. A veil rather
+            // than `opacity`, which would need a layer the software renderer composites slowly.
+            if root.tab.discarded && !root.tab.loading: Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 16px;
+                background: root.fill.with-alpha(0.55);
+            }
+        }
+
+        if !root.compact: Rectangle {
+            horizontal-stretch: 1;
+            // `overflow: clip` only stops eliding; the text itself spills unless the parent clips,
+            // and a clipped title would otherwise claim its whole width as this box's minimum.
+            clip: true;
+            min-width: 0px;
+            title := Text {
+                width: 100%;
+                height: 100%;
+                text: root.tab.title != "" ? root.tab.title : root.tab.url != "" ? root.tab.url : root.tab.private ? T.private-tab : T.new-tab;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: clip;
+                color: root.dark ? #e8e8f0 : root.tab.discarded ? Theme.dim : root.active ? Theme.text : Theme.icon;
+            }
+            // Long titles fade out instead of ending in "…", as in Chrome and Firefox.
+            if title.preferred-width > title.width: Rectangle {
+                x: parent.width - 24px;
+                width: 24px;
+                background: @linear-gradient(90deg, root.fill.with-alpha(0) 0%, root.fill 100%);
+            }
+        }
+
+        // Chrome's audio indicator; clicking it mutes or unmutes the tab.
+        if root.sound && !root.compact: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: mute-touch.pressed ? Theme.pressed : mute-touch.has-hover ? Theme.hover : transparent;
+                mute-touch := TouchArea {
+                    clicked => {
+                        root.toggle-mute();
+                    }
+                }
+
+                Path {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: root.tab.muted ? Icons.speaker-muted : Icons.speaker;
+                    stroke: root.dark ? #e8e8f0 : Theme.icon;
+                    stroke-width: 1.75px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                }
+            }
+        }
+
+        if root.closable && !root.compact: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: close-touch.pressed ? Theme.pressed : close-touch.has-hover ? Theme.hover : transparent;
+                close-touch := TouchArea {
+                    clicked => {
+                        root.close();
+                    }
+                }
+
+                Path {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: Icons.close;
+                    stroke: root.dark ? #e8e8f0 : Theme.icon;
+                    stroke-width: 1.75px;
+                    stroke-line-cap: round;
+                }
+            }
+        }
+    }
+}

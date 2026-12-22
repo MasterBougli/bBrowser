@@ -1,0 +1,438 @@
+# Textes de bBrowser en français. Modifie seulement ce qui est à droite du signe =.
+# Garde tels quels les {mots entre accolades}, \n (retour à la ligne) et \t (raccourci à droite d'un menu).
+# Une copie de ce fichier dans bBrowser\data\lang remplace ces textes sans recompiler.
+
+language = "Français"
+
+# ---- Fenêtre principale
+search_or_enter_address = "Rechercher ou saisir une adresse"
+other_bookmarks = "Autres favoris"
+restart_now = "Redémarrer maintenant"
+loading = "Chargement…"
+not_secure = "Non sécurisé"
+
+# ---- Onglets
+private_tab = "Onglet privé"
+new_tab = "Nouvel onglet"
+
+# ---- Outils de développement
+developer_tools = "Outils de développement"
+
+# ---- Fenêtre « Modifier le favori »
+edit_bookmark = "Modifier le favori"
+name = "Nom"
+address = "Adresse"
+folder = "Dossier"
+empty_bookmarks_bar = "Vide = barre de favoris"
+remove = "Supprimer"
+cancel = "Annuler"
+save = "Enregistrer"
+
+# ---- Suggestions de la barre d'adresse
+switch_tab = " – Aller à cet onglet"
+
+# ---- Nouvel onglet
+your_most_visited_sites_will = "Tes sites les plus visités apparaîtront ici."
+tip_right_click_tab_pin = "Astuce : clic droit sur un onglet pour l'épingler, le dupliquer ou fermer les autres (un onglet épinglé n'est jamais déchargé). Clic molette = fermer. Une icône estompée = onglet déchargé de la mémoire, un clic le recharge."
+
+# ---- Page Favoris
+bookmarks = "Favoris"
+no_bookmarks_yet_open_page = "Aucun favori pour l'instant. Ouvre une page puis clique sur ☆ ou fais Ctrl+D."
+folder_empty_bookmarks_bar = "Dossier (vide = barre de favoris)"
+
+# ---- Page Extensions
+open_extensions_folder = "Ouvrir le dossier des extensions"
+reload = "Recharger"
+paste_address_extension_from_chrome = "Colle l'adresse d'une extension du Chrome Web Store ou des modules Edge (ou son identifiant), puis clique sur « Installer »."
+https_chromewebstore_google_com_detail = "https://chromewebstore.google.com/detail/… ou https://microsoftedge.microsoft.com/addons/detail/…"
+installing = "Installation…"
+install = "Installer"
+or_put_extension_unpacked_folder = "Ou bien place le dossier décompressé d'une extension (avec manifest.json) dans le dossier des extensions, puis clique sur « Recharger ».\nAttention : WebView2 n'affiche pas les boutons d'extensions, donc celles qui se pilotent uniquement par leur bouton ne sont pas utilisables."
+
+# ---- Page Historique
+history = "Historique"
+search_history = "Rechercher dans l'historique"
+clear_all = "Tout effacer"
+no_history = "Aucun historique"
+
+# ---- Page Import
+import_from_another_browser = "Importer depuis un autre navigateur"
+detect_again = "Détecter à nouveau"
+bring_everything_over_from = "Tout récupérer depuis "
+first_close = "Ferme d'abord "
+completely_bbrowser_restarts_by_itself = " complètement. bBrowser redémarre tout seul pour terminer l'import.\nRien ne quitte ton PC et "
+not_changed_bank_cards_not = " n'est pas modifié. Les cartes bancaires ne sont pas importées."
+bookmarks_speed_dial = "Favoris et accès rapide"
+saved_passwords = "Mots de passe enregistrés"
+sessions_stay_signed_sites_cookies = "Sessions : rester connecté aux sites (cookies)"
+site_data_tokens_local_storage = "Données et jetons des sites (stockage local, remplace celui de bBrowser)"
+open_tabs = "Onglets ouverts"
+form_autofill = "Saisie automatique des formulaires"
+import_everything = "Tout importer"
+bookmarks_history_from_another_browser = "Favoris et historique d'un autre navigateur"
+reads_browser_files_directly_with = "Lit directement les fichiers du navigateur, sans export préalable.\nCoche les profils à importer :"
+no_chrome_edge_brave_or = "Aucun profil Chrome, Edge, Brave ou Firefox trouvé."
+import_ticked_profiles = "Importer les profils cochés"
+passwords = "Mots de passe"
+for_other_browsers_export_your = "Pour les autres navigateurs, exporte tes mots de passe en CSV depuis leurs réglages, choisis le fichier ici, puis redémarre bBrowser. Supprime ensuite le CSV : il contient tes mots de passe en clair."
+choose_csv_file = "Choisir un fichier CSV…"
+
+# ---- Page Mots de passe
+no_username = "(sans nom d'utilisateur)"
+search_passwords = "Rechercher un mot de passe"
+no_saved_passwords_bbrowser_offers = "Aucun mot de passe enregistré. bBrowser te proposera de les enregistrer à la connexion."
+
+# ---- Page Paramètres
+settings = "Paramètres"
+default_browser = "Navigateur par défaut"
+bbrowser_your_default_browser = "bBrowser est ton navigateur par défaut"
+make_default_browser = "Définir comme navigateur par défaut"
+links_from_other_apps_open = "Les liens des autres applications s'ouvrent ici"
+then_choose_bbrowser_windows_settings = "Choisis ensuite bBrowser dans les paramètres Windows pour y ouvrir les liens des autres applications"
+make_default = "Définir par défaut"
+appearance = "Apparence"
+interface_language = "Langue"
+dark_mode = "Mode sombre"
+dark_interface_sites_with_dark = "Interface sombre ; les sites qui ont un thème sombre l'utilisent aussi"
+memory = "Mémoire"
+tabs_kept_memory = "Nombre d'onglets gardés en mémoire"
+including_active_tab_others_unloaded = "Onglet actif compris ; les autres sont déchargés et se rechargent quand tu y reviens"
+freeze_background_tabs_after_seconds = "Gel des onglets en arrière-plan (secondes)"
+frozen_tab_stops_working_but = "Un onglet gelé ne travaille plus, mais sa page reste en mémoire"
+unload_background_tabs_after_minutes = "Déchargement des onglets en arrière-plan (minutes)"
+memory_limit_mb = "Limite de mémoire (Mo)"
+above_heaviest_tab_unloaded_first = "Au-delà, l'onglet le plus lourd est déchargé en premier"
+browsing = "Navigation"
+show_bookmarks_bar = "Afficher la barre de favoris"
+restore_tabs_startup = "Restaurer les onglets au démarrage"
+block_ads_trackers = "Bloquer les publicités et les traqueurs"
+top_built_list_add_one = "En plus de la liste intégrée, ajoute un domaine par ligne dans blocklist.txt ; pris en compte au redémarrage"
+edit_list = "Modifier la liste"
+search_address = "Adresse de recherche"
+replaced_by_search_text_press = "{} est remplacé par le texte cherché ; Entrée pour enregistrer"
+mcp_service_control_by_ai = "Service MCP (pilotage par une IA)"
+turn_mcp_service = "Activer le service MCP"
+ai_such_as_claude_connects = "Une IA comme Claude se connecte avec l'adresse ci-dessous. Elle change à chaque démarrage et est aussi écrite dans mcp-url.txt"
+lets_ai_control_browser_starts = "Permet à une IA de piloter ce navigateur. S'activera au prochain démarrage."
+lets_ai_control_browser_applies = "Permet à une IA de piloter ce navigateur ; actif après redémarrage"
+copy_address = "Copier l'adresse"
+mcp_address_port = "Adresse et port MCP"
+n_127_0_0_1_pc = "127.0.0.1 = ce PC uniquement ; 0.0.0.0 = accessible aux autres PC. Port 0 = automatique. Entrée pour enregistrer ; actif après redémarrage"
+warning_other_pcs_can_connect = "Attention : d'autres PC peuvent se connecter. Toute personne ayant l'adresse peut piloter ce navigateur, y compris les sites où tu es connecté. Port 0 = automatique ; actif après redémarrage"
+system = "Système"
+turn_off_gpu = "Désactiver le GPU"
+only_useful_without_graphics_card = "Utile seulement sans carte graphique ; actif après redémarrage"
+position_developer_tools = "Position des outils de développement"
+can_also_be_changed_with = "Modifiable aussi avec les boutons au-dessus des outils"
+left = "À gauche"
+bottom = "En bas"
+right = "À droite"
+updates = "Mises à jour"
+automatic_updates = "Mise à jour automatique"
+looks_for_new_version_github = "Cherche une nouvelle version sur GitHub au démarrage et l'installe au redémarrage"
+current_version = "Version actuelle"
+checking = "Vérification…"
+check_for_updates = "Rechercher une mise à jour"
+data = "Données"
+see_usernames_passwords_saved_by = "Voir les identifiants et mots de passe enregistrés par bBrowser"
+view = "Voir…"
+opera_gx_bookmarks_history_passwords = "Opera GX : favoris, historique, mots de passe, sessions, onglets. Chrome, Edge, Brave, Firefox : favoris et historique"
+import = "Importer…"
+bookmarks_history_cookies_passwords_stored = "\nFavoris, historique, cookies et mots de passe sont stockés ici"
+open_folder = "Ouvrir le dossier"
+log_detail = "Niveau de détail du journal"
+normal_startup_tabs_errors_log = "Normal : démarrage, onglets, erreurs. Le journal est dans bbrowser.log"
+detailed_adds_every_action_page = "Détaillé : ajoute chaque action, les erreurs des pages et les requêtes bloquées. À remettre sur Normal ensuite"
+full_every_event_including_typed = "Complet : tous les événements, adresses saisies comprises (sauf onglets privés). Le fichier grossit vite, à remettre sur Normal ensuite"
+normal = "Normal"
+detailed = "Détaillé"
+full = "Complet"
+open_log = "Ouvrir le journal"
+gpl_3_0 = "  GPL-3.0"
+
+# ---- Menus
+new_tab_menu = "Nouvel onglet\tCtrl+T"
+new_private_tab_menu = "Nouvel onglet privé\tCtrl+Shift+N"
+history_menu = "Historique\tCtrl+H"
+downloads_menu = "Téléchargements\tCtrl+J"
+bookmarks_menu = "Favoris\tCtrl+Shift+O"
+reopen_closed_tab_menu = "Rouvrir l'onglet fermé\tCtrl+Shift+T"
+picture_picture_video_menu = "Vidéo en PiP\tAlt+P"
+full_screen_menu = "Plein écran\tF11"
+developer_tools_menu = "Outils de développement\tF12"
+import_from_opera_gx_or = "Importer depuis Opera GX ou un autre navigateur…"
+quit = "Quitter"
+cut = "Couper"
+copy = "Copier"
+paste = "Coller"
+select_all = "Tout sélectionner"
+
+# ---- Menu d'un onglet
+unload_tab = "Décharger l'onglet"
+unload_tab_unsent_text = "Décharger l'onglet (saisie non envoyée)"
+unload_tab_mb = "Décharger l'onglet ({mb} Mo)"
+unload_tab_mb_unsent_text = "Décharger l'onglet ({mb} Mo, saisie non envoyée)"
+unpin_tab = "Désépingler l'onglet"
+pin_tab = "Épingler l'onglet"
+duplicate_tab = "Dupliquer l'onglet"
+new_private_tab = "Nouvel onglet privé"
+unmute_tab = "Réactiver le son"
+mute_tab = "Couper le son"
+move_left = "Déplacer à gauche"
+move_right = "Déplacer à droite"
+close_tab = "Fermer l'onglet"
+close_other_tabs = "Fermer les autres onglets"
+close_tabs_right = "Fermer les onglets à droite"
+reopen_closed_tab = "Rouvrir l'onglet fermé"
+
+# ---- Menus des favoris
+open = "Ouvrir"
+open_new_tab = "Ouvrir dans un nouvel onglet"
+edit = "Modifier…"
+sort_bookmarks_bar_by_name = "Trier la barre de favoris par nom"
+sort_by_name = "Trier « {name} » par nom"
+
+# ---- Commandes
+cannot_register_bbrowser_as_browser = "Impossible de déclarer bBrowser comme navigateur auprès de Windows"
+private_tab_no_cookies_history = "Onglet privé : aucun cookie, historique ni cache conservé"
+added_bookmarks = "Ajouté aux favoris"
+removed_from_bookmarks = "Retiré des favoris"
+tab_cannot_show_downloads_their = "Cet onglet ne peut pas afficher les téléchargements ; le dossier a été ouvert"
+open_web_page_show_downloads = "Ouvre une page web pour afficher les téléchargements"
+
+# ---- Ouverture des outils de développement
+open_web_page_before_using = "Ouvre une page web avant d'utiliser les outils de développement"
+no_devtools_port_found = "Port DevTools introuvable"
+no_page_inspect = "Aucune page à inspecter"
+cannot_build_devtools_address = "Adresse DevTools impossible à construire"
+
+# ---- Téléchargements
+downloaded = "{name} téléchargé"
+download_failed = "Échec du téléchargement : {name}"
+
+# ---- Installation des extensions
+cannot_read_extensions = "Lecture des extensions impossible : {e}"
+no_extension_install_folder_takes = "Aucune extension à installer dans le dossier (il faut un dossier contenant manifest.json)."
+installed_reload_page_use = "« {name} » installée, active après rechargement de la page."
+could_not_install = "Échec de l'installation de « {folder} » : {e}"
+no_extensions_installed = "Aucune extension installée."
+downloading = "Téléchargement de {id}…"
+download_failed_reason = "Échec du téléchargement : {e}"
+downloaded_but_webview2_not_ready = "« {name} » téléchargée, mais WebView2 n'est pas encore prêt : clique sur « Recharger » dans un instant."
+downloaded_installing = "« {name} » téléchargée, installation…"
+
+# ---- Import d'Opera GX
+opera_key_cannot_be_read = "clé d'Opera illisible"
+webview2_key_missing = "clé de WebView2 absente"
+passwords_imported = "Mots de passe : {count} importés"
+already_there = ", {count} déjà présents"
+unreadable = ", {failed} illisibles"
+passwords_failed = "Mots de passe : échec ({e})"
+site_data_local_storage_databases = "Données de sites : stockage local et {sites} bases copiés"
+site_data_failed = "Données de sites : échec ({e})"
+autofill_entries_added = "Saisie automatique : {n} entrées ajoutées"
+autofill_failed = "Saisie automatique : échec ({e})"
+still_open_locks_data_close = "{name} est encore ouvert et verrouille ses données. Ferme-le complètement (menu {name} › Quitter, et son icône près de l'horloge), puis relance l'import."
+bookmarks_added_history_pages_added = "Favoris : {bookmarks} ajoutés. Historique : {history} pages ajoutées"
+tabs_reopened_each_loads_only = "Onglets : {count} rouverts, chargés seulement quand tu cliques dessus"
+restarting_bbrowser_finish_import = "Redémarrage de bBrowser pour terminer l'import…"
+cannot_prepare_rest_import = "Impossible de préparer la suite de l'import : {e}"
+webview2_has_not_created_profile = "WebView2 n'a pas créé son profil. Ouvre une page web, puis ferme et relance bBrowser : l'import se terminera."
+sign_ins_cookies_imported_out = "Connexions : {added} cookies importés sur {total}"
+embedded_content_cookies_skipped = ", {count} cookies de contenus intégrés ignorés"
+sign_ins_failed = "Connexions : échec ({e})"
+import_finished_cookies_active_bbrowser = "Import terminé : {stored} cookies actifs dans bBrowser."
+
+# ---- Import des autres navigateurs
+tick_least_one_profile = "Coche au moins un profil."
+bookmarks_history_pages_imported = "{n_bm} favoris et {n_hist} pages d'historique importés."
+passwords_waiting_restart_bbrowser_finish = "{count} mots de passe en attente : redémarre bBrowser pour terminer l'import."
+cannot_read_csv = "Lecture du CSV impossible : {e}"
+
+# ---- Contrôle par une IA (MCP)
+browser_not_ready_yet = "Le navigateur n'est pas encore prêt"
+cannot_reach_browser = "Envoi au navigateur impossible : {e}"
+browser_did_not_answer_time = "Le navigateur n'a pas répondu à temps"
+tab_not_found = "Onglet {id} introuvable"
+no_tab_open = "Aucun onglet ouvert"
+tab_does_not_show_web = "Cet onglet n'affiche pas de page web"
+tab_loading_again_try_again = "L'onglet se recharge, réessaie dans un instant"
+tab_has_no_web_page = "L'onglet n'a pas de page web"
+address_empty = "L'adresse est vide"
+only_visible_tab_can_be = "Seul l'onglet affiché peut être capturé ; active-le d'abord avec activate_tab"
+
+# ---- Pages
+tab_page_stopped_was_loaded = "La page de cet onglet s'est arrêtée et a été rechargée"
+
+# ---- Mots de passe : messages
+cannot_read_passwords_try_again = "Lecture des mots de passe impossible, réessaie dans un instant."
+cannot_decrypt = "(déchiffrement impossible)"
+password_copied = "Mot de passe copié"
+clipboard_unavailable_try_again = "Presse-papiers inaccessible, réessaie"
+cannot_decrypt_password = "Impossible de déchiffrer ce mot de passe"
+
+# ---- Vidéo en PiP
+open_page_with_video_use = "Ouvre une page avec une vidéo pour utiliser le PiP"
+picture_picture_switch_tabs_freely = "Vidéo en PiP : tu peux changer d'onglet, elle continue"
+no_video_found_page = "Aucune vidéo trouvée sur cette page"
+picture_picture_could_not_open = "Le PiP n'a pas pu s'ouvrir pour cette vidéo"
+
+# ---- Barre d'état
+tabs_memory = "Onglets : {tabs} (en mémoire : {live})"
+requests_blocked = " · {blocked} requêtes bloquées"
+memory_mb_mb_processes = "Mémoire : {mb} Mo / {limit} Mo ({processes} processus)"
+free_pc_mb = "  Libre sur le PC : {mb} Mo"
+
+# ---- Paramètres : messages
+cannot_save_settings = "Impossible d'enregistrer les paramètres"
+settings_saved_gpu_ad_blocking = "Paramètres enregistrés ; GPU, blocage des pubs et MCP seront pris en compte au redémarrage"
+settings_saved = "Paramètres enregistrés"
+
+# ---- Démarrage
+operation_failed = "Échec de l'opération : {e}"
+cannot_start_microsoft_edge_webview2 = "Impossible de démarrer Microsoft Edge WebView2 : {e}\nVérifie que WebView2 Runtime est installé ({WEBVIEW2_DOWNLOAD}), puis relance bBrowser."
+webview2_was_restarted = "WebView2 a redémarré"
+
+# ---- Mises à jour
+check_failed = "Échec de la vérification : {e}"
+downloading_version = "Téléchargement de {version}…"
+version_downloaded_restart_bbrowser_install = "Version {version} téléchargée : redémarre bBrowser pour l'installer."
+downloaded_restart_install = "{version} téléchargée, redémarre pour l'installer"
+you_have_latest_version = "Tu as la dernière version"
+
+# ---- Création des pages
+cannot_create_page = "Impossible de créer la page : {e}"
+webview2_environment_closed = "L'environnement WebView2 est fermé"
+
+# ---- Général
+extension_id_not_found = "Identifiant d'extension introuvable. Colle l'adresse de sa page, par exemple https://chromewebstore.google.com/detail/nom/identifiant ou https://microsoftedge.microsoft.com/addons/detail/nom/identifiant."
+extensions_unavailable_webview2_not_ready = "Extensions indisponibles : WebView2 n'est pas encore prêt ou sa version est trop ancienne. Réessaie dans un instant."
+
+# ---- Anti-pub
+one_domain_block_per_line = "# Un domaine à bloquer par ligne, par exemple :\n# ads.example.com\n# Le format hosts est aussi accepté : 0.0.0.0 ads.example.com\n"
+
+# ---- Fichier de configuration
+invalid_config_toml_default_values = "config.toml invalide, valeurs par défaut utilisées : {e}"
+
+# ---- Fichiers d'extension
+edge_add_ons = "Modules Edge"
+downloaded_file_too_small_be = "Fichier téléchargé trop petit : ce n'est pas une extension"
+downloaded_file_not_chrome_extension = "Le fichier téléchargé n'est pas une extension Chrome (.crx)"
+unsupported_crx_version = "Version .crx non prise en charge : {other}"
+incomplete_extension_file = "Fichier d'extension incomplet"
+cannot_read_extension = "Lecture de l'extension impossible : {e}"
+cannot_create_folder = "Création du dossier impossible : {e}"
+cannot_unpack = "Décompression impossible : {e}"
+cannot_read = "Lecture impossible de {file} : {e}"
+cannot_write = "Écriture impossible de {file} : {e}"
+extension_has_no_manifest_json = "manifest.json manquant dans l'extension"
+store_redirects_unsafe_address = "La boutique redirige vers une adresse non sécurisée : {target}"
+
+# ---- src/devtools.rs
+did_not_return_expected_list = "{path} n'a pas renvoyé la liste attendue : {body}"
+cannot_connect = "Connexion impossible : {e}"
+request_failed = "Échec de la requête : {e}"
+cannot_read_response = "Lecture de la réponse impossible : {e}"
+
+# ---- Import : navigateurs Chromium
+cannot_read_bookmarks = "Lecture des favoris impossible : {e}"
+invalid_bookmarks_format = "Format des favoris invalide : {e}"
+mobile_bookmarks = "Favoris mobiles"
+speed_dial = "Accès rapide"
+unsorted = "Non triés"
+cannot_read_history = "Lecture de l'historique impossible : {e}"
+
+# ---- Import : fichier CSV
+csv_file_empty = "Le fichier CSV est vide"
+no_url_column_found = "Colonne url introuvable"
+no_username_column_found = "Colonne username introuvable"
+no_password_column_found = "Colonne password introuvable"
+
+# ---- Import : Firefox
+bookmarks_menu_2 = "Menu des favoris"
+
+# ---- Import : base des mots de passe
+webview2_password_database_does_not = "La base de mots de passe de WebView2 n'existe pas encore : utilise le navigateur une fois, puis redémarre-le pour terminer l'import."
+unexpected_format_webview2_password_database = "Format inattendu de la base de mots de passe WebView2 : import des mots de passe ignoré."
+cannot_read_passwords = "Lecture des mots de passe impossible : {e}"
+cannot_read_database_structure = "Lecture de la structure de la base impossible : {e}"
+no_logins_table_found = "Table logins introuvable"
+cannot_read_existing_passwords = "Lecture des mots de passe existants impossible : {e}"
+cannot_write_password = "Écriture d'un mot de passe impossible : {e}"
+
+# ---- Import : fichiers
+file_not_found = "Fichier introuvable : {file}"
+cannot_read_close_that_browser = "Lecture impossible de {file} (ferme d'abord ce navigateur) : {e}"
+cannot_open = "Ouverture impossible de {file} : {e}"
+
+# ---- Import : fichiers Opera
+cannot_read_cookies = "Lecture des cookies impossible : {e}"
+cannot_copy = "Copie impossible de {file} : {e}"
+webview2_autofill_database_does_not = "La base de saisie automatique de WebView2 n'existe pas encore."
+cannot_import_autofill_data = "Import de la saisie automatique impossible : {e}"
+
+# ---- Réseau
+invalid_address = "Adresse invalide : {url}"
+unsupported_protocol = "Protocole non pris en charge : {other}"
+address_without_host_name = "Adresse sans nom d'hôte : {url}"
+cannot_open_winhttp_session = "Impossible d'ouvrir une session WinHTTP"
+cannot_connect_to = "Connexion impossible à {host}"
+cannot_create_http_request = "Impossible de créer la requête HTTP"
+cannot_set_up_http_request = "Impossible de configurer la requête HTTP : {e}"
+sending_failed = "Échec de l'envoi : {e}"
+no_response = "Aucune réponse : {e}"
+cannot_read_status_code = "Lecture du code de réponse impossible : {e}"
+server_answered_http = "Le serveur a répondu HTTP {status}"
+reading_failed = "Échec de lecture : {e}"
+content_over_byte_limit = "Contenu supérieur à la limite de {max_bytes} octets"
+server_answered_http_without_redirect = "Le serveur a répondu HTTP {status}, sans redirection"
+cannot_read_redirect = "Lecture de la redirection impossible : {e}"
+
+# ---- Windows
+lightweight_memory_saving_browser = "Navigateur léger, économe en mémoire"
+csv_files = "Fichiers CSV (*.csv)"
+all_files = "Tous les fichiers (*.*)"
+
+# ---- Historique et favoris
+search = "Rechercher « {text} »"
+just_now = "À l'instant"
+min_ago = "Il y a {minutes} min"
+h_ago = "Il y a {hours} h"
+d_ago = "Il y a {days} j"
+
+# ---- Fichiers de mise à jour
+incomplete_download_deleted = "Téléchargement incomplet, supprimé"
+cannot_move_old_version = "Impossible de déplacer l'ancienne version : {e}"
+cannot_install_new_version = "Impossible d'installer la nouvelle version : {e}"
+downloaded_file_not_windows_program = "Le fichier téléchargé n'est pas un programme Windows"
+cannot_create_update_folder = "Création du dossier de mise à jour impossible : {e}"
+cannot_write_update = "Écriture de la mise à jour impossible : {e}"
+
+# ---- Recherche
+search_with_or_enter_address = "Rechercher sur {name} ou saisir une adresse"
+
+# ---- Moteur WebView2
+webview2_returned_no_environment = "WebView2 n'a pas renvoyé d'environnement"
+webview2_returned_no_controller = "WebView2 n'a pas renvoyé de contrôleur"
+webview2_runtime_version_does_not = "Cette version de WebView2 Runtime ne gère pas le mode privé"
+cannot_create_image_buffer = "Création du tampon d'image impossible"
+no_extension_returned = "Aucune extension renvoyée"
+extension_not_found = "Extension introuvable"
+
+# ---- YouTube
+youtube_reverse = "Bouton pour lire une playlist à l'envers"
+youtube_reverse_button = "Lire à l'envers"
+youtube_autoplay_off = "Lecture automatique toujours coupée"
+youtube_shorts = "Masquer les Shorts"
+youtube_home = "Masquer les vidéos de l'accueil"
+youtube_related = "Masquer les vidéos suggérées à côté du lecteur"
+youtube_comments = "Masquer les commentaires"
+youtube_chat = "Masquer le chat en direct"
+youtube_endscreen = "Masquer l'écran de fin et les suggestions en pause"
+youtube_cards = "Masquer les fiches dans la vidéo"
+youtube_mixes = "Masquer les mix"
+youtube_notifications = "Masquer les notifications"
+youtube_explore = "Masquer « Explorer » dans le menu"
+youtube_more = "Masquer « Autres contenus YouTube » dans le menu"
+youtube_search_extras = "Masquer les suggestions dans les résultats de recherche"
+youtube_shop = "Masquer la boutique, la billetterie et les dons"

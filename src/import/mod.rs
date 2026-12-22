@@ -20,6 +20,8 @@ pub mod opera;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+use crate::i18n::tr;
+
 /// Decrypts a Windows DPAPI blob for the current user (bBrowser's own key, or Opera's).
 pub type Unprotect<'a> = &'a dyn Fn(&[u8]) -> Option<Vec<u8>>;
 
@@ -161,11 +163,11 @@ pub fn detect_profiles(local_appdata: &Path, roaming_appdata: &Path) -> Vec<Prof
 /// Copies a database to a scratch folder so it can be read while the browser holds a lock on it.
 pub(crate) fn copy_db(src: &Path, scratch: &Path, name: &str) -> Result<PathBuf, String> {
     if !src.is_file() {
-        return Err(format!("Fichier introuvable : {}", src.display()));
+        return Err(tr!("file_not_found", file = src.display()));
     }
     std::fs::create_dir_all(scratch).map_err(|e| e.to_string())?;
     let dst = scratch.join(name);
-    std::fs::copy(src, &dst).map_err(|e| format!("Lecture impossible de {} (ferme d'abord ce navigateur) : {e}", src.display()))?;
+    std::fs::copy(src, &dst).map_err(|e| tr!("cannot_read_close_that_browser", file = src.display(), e = e))?;
     for suffix in ["-wal", "-journal"] {
         let side = PathBuf::from(format!("{}{suffix}", src.display()));
         let side_dst = PathBuf::from(format!("{}{suffix}", dst.display()));
@@ -178,7 +180,7 @@ pub(crate) fn copy_db(src: &Path, scratch: &Path, name: &str) -> Result<PathBuf,
 }
 
 pub(crate) fn open_db(path: &Path) -> Result<rusqlite::Connection, String> {
-    rusqlite::Connection::open(path).map_err(|e| format!("Ouverture impossible de {} : {e}", path.display()))
+    rusqlite::Connection::open(path).map_err(|e| tr!("cannot_open", file = path.display(), e = e))
 }
 
 // ---------------------------------------------------------------------------------------------

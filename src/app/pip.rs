@@ -29,7 +29,7 @@ impl App {
     pub(super) fn toggle_pip(&mut self) {
         let Some(tab) = self.tabs.get(self.active) else { return };
         let Some(view) = tab.view.as_ref() else {
-            self.set_status("Ouvre une page avec une vidéo pour utiliser le PiP");
+            self.set_status(tr!("open_page_with_video_use"));
             return;
         };
         let id = tab.id;
@@ -40,12 +40,12 @@ impl App {
         let Some(idx) = self.index_of(id) else { return };
         self.tabs[idx].pip = result == "on";
         match result.as_str() {
-            "on" => self.set_status("Vidéo en PiP : tu peux changer d'onglet, elle continue"),
+            "on" => self.set_status(tr!("picture_picture_switch_tabs_freely")),
             "off" => {}
-            "none" => self.set_status("Aucune vidéo trouvée sur cette page"),
+            "none" => self.set_status(tr!("no_video_found_page")),
             other => {
                 log!("tab {id}: picture-in-picture failed: {other}");
-                self.set_status("Le PiP n'a pas pu s'ouvrir pour cette vidéo");
+                self.set_status(tr!("picture_picture_could_not_open"));
             }
         }
     }

@@ -1,0 +1,141 @@
+// The little window that edits a bookmark.
+
+import { T } from "text.slint";
+import { LineEdit, Palette } from "std-widgets.slint";
+import { PillButton } from "controls.slint";
+import { Theme } from "theme.slint";
+
+// The bookmark editor the bookmarks bar opens. A window of its own, owned by the main window
+// (win.rs): anything Slint draws inside the main window sinks under the WebView.
+export component BookmarkEditor inherits Window {
+    in property <bool> dark;
+    in-out property <string> name-text;
+    in-out property <string> url-text;
+    in-out property <string> folder-text;
+    callback save();
+    callback cancel();
+    callback remove();
+
+    title: T.edit-bookmark;
+    no-frame: true;
+    width: 440px;
+    background: Theme.surface;
+    default-font-size: 13px;
+    forward-focus: name-edit;
+
+    function apply-theme() {
+        Theme.dark = root.dark;
+        Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    init => {
+        root.apply-theme();
+    }
+    changed dark => {
+        root.apply-theme();
+    }
+
+    public function begin() {
+        name-edit.focus();
+        name-edit.select-all();
+    }
+
+    // The software renderer has no shadows; a 1px outline sets the window off the page behind it.
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.outline;
+    }
+
+    FocusScope {
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+
+            Text {
+                text: T.edit-bookmark;
+                font-size: 16px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+
+            GridLayout {
+                spacing: 8px;
+                Row {
+                    Text {
+                        text: T.name;
+                        vertical-alignment: center;
+                        color: Theme.dim;
+                    }
+                    name-edit := LineEdit {
+                        text <=> root.name-text;
+                        accepted => {
+                            root.save();
+                        }
+                    }
+                }
+                Row {
+                    Text {
+                        text: T.address;
+                        vertical-alignment: center;
+                        color: Theme.dim;
+                    }
+                    LineEdit {
+                        text <=> root.url-text;
+                        accepted => {
+                            root.save();
+                        }
+                    }
+                }
+                Row {
+                    Text {
+                        text: T.folder;
+                        vertical-alignment: center;
+                        color: Theme.dim;
+                    }
+                    // Typing a new name makes a new folder; "/" nests one, as on the bookmarks page.
+                    LineEdit {
+                        text <=> root.folder-text;
+                        placeholder-text: T.empty-bookmarks-bar;
+                        accepted => {
+                            root.save();
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                PillButton {
+                    text: T.remove;
+                    clicked => {
+                        root.remove();
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                PillButton {
+                    text: T.cancel;
+                    clicked => {
+                        root.cancel();
+                    }
+                }
+                PillButton {
+                    text: T.save;
+                    primary: true;
+                    enabled: root.url-text != "";
+                    clicked => {
+                        root.save();
+                    }
+                }
+            }
+        }
+    }
+}

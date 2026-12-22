@@ -1,0 +1,588 @@
+// The settings page. Every change saves at once, like Chrome's settings.
+
+import { T } from "text.slint";
+import { LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
+import { Card, Divider, PageColumn, PageHeader, PillButton, SectionTitle, SettingRow, Toggle } from "../controls.slint";
+import { Theme } from "../theme.slint";
+import { DockSide, LanguageData, Page, SettingsData, SwitchData } from "../types.slint";
+
+export component SettingsPage inherits Rectangle {
+    in property <string> app-version;
+    callback check-update();
+    in property <string> data-dir;
+    in property <bool> default-browser;
+    callback edit-blocklist();
+    callback make-default-browser();
+    in property <string> mcp-url;
+    callback open-data-folder();
+    callback open-log-file();
+    callback restart-to-update();
+    callback save-settings(SettingsData);
+    in property <SettingsData> settings;
+    in property <[LanguageData]> languages;
+    in property <[SwitchData]> youtube-switches;
+    callback set-youtube(string, bool);
+    callback show-page(Page);
+    in property <bool> update-checking;
+    in property <string> update-downloaded;
+    in property <string> update-status;
+
+    settings-page := Rectangle {
+        background: Theme.page;
+        property <int> log-level: root.settings.log-level;
+        property <DockSide> devtools-dock: root.settings.devtools-dock;
+        property <string> language: root.settings.language;
+
+        function set-log-level(level: int) {
+            self.log-level = level;
+            self.save();
+        }
+        function set-language(code: string) {
+            self.language = code;
+            self.save();
+        }
+        function set-devtools-dock(side: DockSide) {
+            self.devtools-dock = side;
+            self.save();
+        }
+        function save() {
+            root.save-settings({
+                max-live-tabs: live.value,
+                suspend-after-secs: suspend.value,
+                discard-after-mins: discard.value,
+                memory-budget-mb: budget.value,
+                adblock: adblock.checked,
+                disable-gpu: gpu.checked,
+                restore-session: restore.checked,
+                show-bookmarks-bar: bar.checked,
+                search-url: search.text,
+                docked-devtools: root.settings.docked-devtools,
+                devtools-dock: settings-page.devtools-dock,
+                auto-update: auto-update.checked,
+                mcp-enabled: mcp.checked,
+                mcp-host: mcp-host.text,
+                mcp-port: mcp-port.value,
+                dark-mode: dark-toggle.checked,
+                log-level: settings-page.log-level,
+                language: settings-page.language,
+            });
+        }
+        function save-soon() {
+            save-timer.start();
+            save-timer.restart();
+        }
+
+        save-timer := Timer {
+            interval: 1s;
+            running: false;
+            triggered => {
+                self.stop();
+                settings-page.save();
+            }
+        }
+
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            PageColumn {
+                vertical: start;
+                PageHeader {
+                    title: T.settings;
+                }
+
+                SectionTitle {
+                    text: T.default-browser;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: root.default-browser ? T.bbrowser-your-default-browser : T.make-default-browser;
+                            sub: root.default-browser
+                                ? T.links-from-other-apps-open
+                                : T.then-choose-bbrowser-windows-settings;
+                            if !root.default-browser: PillButton {
+                                text: T.make-default;
+                                clicked => {
+                                    root.make-default-browser();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.appearance;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: T.dark-mode;
+                            sub: T.dark-interface-sites-with-dark;
+                            dark-toggle := Toggle {
+                                checked: root.settings.dark-mode;
+                                toggled => {
+                                    settings-page.save();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Card {
+                    SettingRow {
+                        label: T.interface-language;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            for l in root.languages: PillButton {
+                                text: l.name;
+                                primary: settings-page.language == l.code;
+                                clicked => {
+                                    settings-page.set-language(l.code);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.memory;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: T.tabs-kept-memory;
+                            sub: T.including-active-tab-others-unloaded;
+                            live := SpinBox {
+                                width: 120px;
+                                minimum: 1;
+                                maximum: 20;
+                                value: root.settings.max-live-tabs;
+                                edited => {
+                                    settings-page.save-soon();
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.freeze-background-tabs-after-seconds;
+                            sub: T.frozen-tab-stops-working-but;
+                            suspend := SpinBox {
+                                width: 120px;
+                                minimum: 5;
+                                maximum: 3600;
+                                step-size: 5;
+                                value: root.settings.suspend-after-secs;
+                                edited => {
+                                    settings-page.save-soon();
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.unload-background-tabs-after-minutes;
+                            discard := SpinBox {
+                                width: 120px;
+                                minimum: 1;
+                                maximum: 1440;
+                                value: root.settings.discard-after-mins;
+                                edited => {
+                                    settings-page.save-soon();
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.memory-limit-mb;
+                            sub: T.above-heaviest-tab-unloaded-first;
+                            budget := SpinBox {
+                                width: 120px;
+                                minimum: 100;
+                                maximum: 16000;
+                                step-size: 50;
+                                value: root.settings.memory-budget-mb;
+                                edited => {
+                                    settings-page.save-soon();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.browsing;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: T.show-bookmarks-bar;
+                            bar := Toggle {
+                                checked: root.settings.show-bookmarks-bar;
+                                toggled => {
+                                    settings-page.save();
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.restore-tabs-startup;
+                            restore := Toggle {
+                                checked: root.settings.restore-session;
+                                toggled => {
+                                    settings-page.save();
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.block-ads-trackers;
+                            sub: T.top-built-list-add-one;
+                            HorizontalLayout {
+                                spacing: 16px;
+                                PillButton {
+                                    text: T.edit-list;
+                                    clicked => {
+                                        root.edit-blocklist();
+                                    }
+                                }
+
+                                // Last, so it lines up with the other rows' switches.
+                                VerticalLayout {
+                                    alignment: center;
+                                    adblock := Toggle {
+                                        checked: root.settings.adblock;
+                                        toggled => {
+                                            settings-page.save();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.search-address;
+                            sub: T.replaced-by-search-text-press;
+                            search := LineEdit {
+                                width: 300px;
+                                text: root.settings.search-url;
+                                accepted => {
+                                    settings-page.save();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: "YouTube";
+                }
+
+                Card {
+                    VerticalLayout {
+                        for s in root.youtube-switches: SettingRow {
+                            label: s.label;
+                            Toggle {
+                                checked: s.on;
+                                toggled => {
+                                    root.set-youtube(s.key, self.checked);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.mcp-service-control-by-ai;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: T.turn-mcp-service;
+                            sub: root.mcp-url != ""
+                                ? T.ai-such-as-claude-connects
+                                : root.settings.mcp-enabled
+                                ? T.lets-ai-control-browser-starts
+                                : T.lets-ai-control-browser-applies;
+                            mcp := Toggle {
+                                checked: root.settings.mcp-enabled;
+                                toggled => {
+                                    settings-page.save();
+                                }
+                            }
+                        }
+
+                        if root.mcp-url != "": VerticalLayout {
+                            Divider { }
+                            HorizontalLayout {
+                                padding-left: 20px;
+                                padding-right: 20px;
+                                padding-top: 12px;
+                                padding-bottom: 12px;
+                                spacing: 8px;
+                                mcp-url-field := LineEdit {
+                                    horizontal-stretch: 1;
+                                    read-only: true;
+                                    text: root.mcp-url;
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    PillButton {
+                                        text: T.copy-address;
+                                        clicked => {
+                                            mcp-url-field.select-all();
+                                            mcp-url-field.copy();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        // Listening beyond this machine hands the browser, logged-in sites
+                        // included, to whoever has the URL, so the row says so in plain words.
+                        SettingRow {
+                            label: T.mcp-address-port;
+                            sub: root.settings.mcp-host == "127.0.0.1" || root.settings.mcp-host == "::1"
+                                ? T.n-127-0-0-1-pc
+                                : T.warning-other-pcs-can-connect;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                mcp-host := LineEdit {
+                                    width: 160px;
+                                    enabled: mcp.checked;
+                                    text: root.settings.mcp-host;
+                                    accepted => {
+                                        settings-page.save();
+                                    }
+                                }
+
+                                mcp-port := SpinBox {
+                                    width: 120px;
+                                    enabled: mcp.checked;
+                                    minimum: 0;
+                                    maximum: 65535;
+                                    value: root.settings.mcp-port;
+                                    edited => {
+                                        settings-page.save-soon();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.system;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: T.turn-off-gpu;
+                            sub: T.only-useful-without-graphics-card;
+                            gpu := Toggle {
+                                checked: root.settings.disable-gpu;
+                                toggled => {
+                                    settings-page.save();
+                                }
+                            }
+                        }
+
+                        if root.settings.docked-devtools: Divider { }
+
+                        if root.settings.docked-devtools: SettingRow {
+                            label: T.position-developer-tools;
+                            sub: T.can-also-be-changed-with;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                PillButton {
+                                    text: T.left;
+                                    primary: settings-page.devtools-dock == DockSide.left;
+                                    clicked => {
+                                        settings-page.set-devtools-dock(DockSide.left);
+                                    }
+                                }
+
+                                PillButton {
+                                    text: T.bottom;
+                                    primary: settings-page.devtools-dock == DockSide.bottom;
+                                    clicked => {
+                                        settings-page.set-devtools-dock(DockSide.bottom);
+                                    }
+                                }
+
+                                PillButton {
+                                    text: T.right;
+                                    primary: settings-page.devtools-dock == DockSide.right;
+                                    clicked => {
+                                        settings-page.set-devtools-dock(DockSide.right);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.updates;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: T.automatic-updates;
+                            sub: T.looks-for-new-version-github;
+                            auto-update := Toggle {
+                                checked: root.settings.auto-update;
+                                toggled => {
+                                    settings-page.save();
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.current-version + root.app-version;
+                            sub: root.update-status;
+                            if root.update-downloaded == "": PillButton {
+                                text: root.update-checking ? T.checking : T.check-for-updates;
+                                enabled: !root.update-checking;
+                                clicked => {
+                                    root.check-update();
+                                }
+                            }
+                            if root.update-downloaded != "": PillButton {
+                                text: T.restart-now;
+                                primary: true;
+                                clicked => {
+                                    root.restart-to-update();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.data;
+                }
+
+                Card {
+                    VerticalLayout {
+                        SettingRow {
+                            label: T.passwords;
+                            sub: T.see-usernames-passwords-saved-by;
+                            PillButton {
+                                text: T.view;
+                                clicked => {
+                                    root.show-page(Page.passwords);
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.import-from-another-browser;
+                            sub: T.opera-gx-bookmarks-history-passwords;
+                            PillButton {
+                                text: T.import;
+                                clicked => {
+                                    root.show-page(Page.import);
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        SettingRow {
+                            label: T.folder;
+                            sub: root.data-dir + T.bookmarks-history-cookies-passwords-stored;
+                            PillButton {
+                                text: T.open-folder;
+                                clicked => {
+                                    root.open-data-folder();
+                                }
+                            }
+                        }
+
+                        Divider { }
+
+                        // Raised while chasing a problem, then put back: the higher
+                        // levels fill the file fast.
+                        SettingRow {
+                            label: T.log-detail;
+                            sub: settings-page.log-level == 0
+                                ? T.normal-startup-tabs-errors-log
+                                : settings-page.log-level == 1
+                                ? T.detailed-adds-every-action-page
+                                : T.full-every-event-including-typed;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                PillButton {
+                                    text: T.normal;
+                                    primary: settings-page.log-level == 0;
+                                    clicked => {
+                                        settings-page.set-log-level(0);
+                                    }
+                                }
+
+                                PillButton {
+                                    text: T.detailed;
+                                    primary: settings-page.log-level == 1;
+                                    clicked => {
+                                        settings-page.set-log-level(1);
+                                    }
+                                }
+
+                                PillButton {
+                                    text: T.full;
+                                    primary: settings-page.log-level == 2;
+                                    clicked => {
+                                        settings-page.set-log-level(2);
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 8px;
+                                }
+
+                                PillButton {
+                                    text: T.open-log;
+                                    clicked => {
+                                        root.open-log-file();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "bBrowser " + root.app-version + T.gpl-3-0;
+                    color: Theme.dim;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}

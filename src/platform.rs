@@ -4,6 +4,8 @@
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
+use crate::i18n::tr;
+
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -99,7 +101,7 @@ pub fn make_default_browser(exe: &std::path::Path) -> Result<(), String> {
         (&format!(r"{CLIENT_KEY}\DefaultIcon"), "", &icon),
         (&format!(r"{CLIENT_KEY}\shell\open\command"), "", &format!("\"{exe}\"")),
         (&caps, "ApplicationName", "bBrowser"),
-        (&caps, "ApplicationDescription", "Navigateur léger, économe en mémoire"),
+        (&caps, "ApplicationDescription", tr!("lightweight_memory_saving_browser")),
         (&caps, "ApplicationIcon", &icon),
         (&format!(r"{caps}\URLAssociations"), "http", URL_PROGID),
         (&format!(r"{caps}\URLAssociations"), "https", URL_PROGID),
@@ -338,12 +340,21 @@ fn track_menu(items: &[MenuItem], pt: POINT, flags: TRACK_POPUP_MENU_FLAGS) -> u
 // ---------------------------------------------------------------------------------------------
 // File-open dialog (password CSV)
 
+/// The language Windows is displayed in, such as "fr-FR".
+pub fn ui_language() -> String {
+    use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+    let mut name = [0u16; 85];
+    let len = unsafe { LCIDToLocaleName(GetUserDefaultUILanguage() as u32, Some(&mut name), 0) };
+    String::from_utf16_lossy(&name[..(len.max(1) - 1) as usize])
+}
+
 /// Shows a "choose a CSV" dialog and returns the picked path.
 pub fn open_csv_dialog(owner: HWND) -> Option<PathBuf> {
     use windows::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OPENFILENAMEW};
     unsafe {
         // Double-null-terminated filter: "label\0pattern\0...\0\0".
-        let mut filter: Vec<u16> = "Fichiers CSV (*.csv)\0*.csv\0Tous les fichiers (*.*)\0*.*\0\0".encode_utf16().collect();
+        let mut filter: Vec<u16> =
+            format!("{}\0*.csv\0{}\0*.*\0\0", tr!("csv_files"), tr!("all_files")).encode_utf16().collect();
         let mut buffer = [0u16; 1024];
         let mut ofn = OPENFILENAMEW {
             lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,

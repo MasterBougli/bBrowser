@@ -1,0 +1,313 @@
+// Buttons, switches, fields and the building blocks of pages.
+
+import { Icons } from "icons.slint";
+import { Theme } from "theme.slint";
+
+// Round toolbar button with Chrome's 34px circular hover.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> enabled: true;
+    // Draws the icon filled in the accent color (e.g. a bookmarked star).
+    in property <bool> highlighted;
+    // Draws the icon as a filled shape (the ⋮ dots) instead of an outline.
+    in property <bool> solid;
+    // Keeps the pressed look while the page this button opens is showing.
+    in property <bool> active;
+    in property <length> size: 34px;
+    in property <length> icon-size: 20px;
+    in property <color> icon-color: Theme.icon;
+    callback clicked;
+
+    width: root.size;
+    height: root.size;
+    border-radius: self.height / 2;
+    background: !root.enabled ? transparent : touch.pressed || root.active ? Theme.pressed : touch.has-hover ? Theme.hover : transparent;
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.icon-size;
+        height: root.icon-size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        stroke: root.solid ? transparent : !root.enabled ? Theme.disabled : root.highlighted ? Theme.accent : root.icon-color;
+        fill: root.solid ? (root.enabled ? root.icon-color : Theme.disabled) : root.highlighted ? Theme.accent : transparent;
+        stroke-width: 1.75px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}
+
+export component WindowButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> danger;
+    callback clicked;
+
+    width: 46px;
+    background: touch.pressed
+        ? (root.danger ? #b01b14 : Theme.pressed)
+        : touch.has-hover ? (root.danger ? Theme.danger : Theme.hover) : transparent;
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 10px;
+        height: 10px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        commands: root.icon;
+        stroke: root.danger && touch.has-hover ? #ffffff : Theme.text;
+        stroke-width: 1px;
+    }
+}
+
+// Chrome's loading throbber: a 270° arc turning once every 0.9s. Only exists while a tab loads,
+// so the per-frame redraw it causes stops with the load.
+export component Throbber inherits Path {
+    in property <color> color: Theme.accent;
+    property <angle> turn: (animation-tick() / 1ms) * 0.4deg;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: root.color;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    MoveTo {
+        x: 8 + 6 * Math.cos(root.turn);
+        y: 8 + 6 * Math.sin(root.turn);
+    }
+
+    ArcTo {
+        x: 8 + 6 * Math.cos(root.turn + 270deg);
+        y: 8 + 6 * Math.sin(root.turn + 270deg);
+        radius-x: 6;
+        radius-y: 6;
+        large-arc: true;
+        sweep: true;
+    }
+}
+
+// Chrome's rounded buttons: filled accent for the main action, outlined for the rest.
+export component PillButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    height: 32px;
+    horizontal-stretch: 0;
+    preferred-width: label.preferred-width + 32px;
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
+    border-radius: 16px;
+    border-width: root.primary ? 0px : 1px;
+    border-color: Theme.outline;
+    background: root.primary
+        ? (!root.enabled ? Theme.hover : touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent)
+        : (root.enabled && touch.pressed ? Theme.accent.with-alpha(0.14) : root.enabled && touch.has-hover ? Theme.accent.with-alpha(0.08) : transparent);
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    label := Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        font-weight: 600;
+        color: !root.enabled ? Theme.disabled : root.primary ? Theme.on-accent : Theme.accent;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Material switch, for the on/off settings.
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    callback toggled;
+
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    // Material 3's switch colors, light and dark.
+    background: root.checked ? Theme.accent : Theme.dark ? #36343b : #e3e3e3;
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: Theme.dark ? #938f99 : #747775;
+
+    Rectangle {
+        width: root.checked ? 14px : 10px;
+        height: self.width;
+        border-radius: self.width / 2;
+        x: root.checked ? root.width - self.width - 3px : 5px;
+        y: (root.height - self.height) / 2;
+        background: root.checked ? Theme.on-accent : Theme.dark ? #938f99 : #747775;
+    }
+
+    TouchArea {
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+}
+
+export component SearchField inherits Rectangle {
+    in property <string> placeholder;
+    callback edited(string);
+
+    height: 32px;
+    border-radius: 16px;
+    background: Theme.surface;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: Icons.search;
+                stroke: Theme.icon;
+                stroke-width: 1.75px;
+                stroke-line-cap: round;
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            if input.text == "": Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                color: Theme.dim;
+                vertical-alignment: center;
+            }
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                vertical-alignment: center;
+                single-line: true;
+                color: Theme.text;
+                edited => {
+                    root.edited(self.text);
+                }
+            }
+        }
+    }
+}
+
+export component PageHeader inherits HorizontalLayout {
+    in property <string> title;
+    spacing: 8px;
+    height: 40px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    Text {
+        text: root.title;
+        font-size: 22px;
+        vertical-alignment: center;
+        color: Theme.text;
+        horizontal-stretch: 1;
+    }
+    @children
+}
+
+// Internal pages: a column at most 760px wide, centered on the tinted page background.
+export component PageColumn inherits HorizontalLayout {
+    // `start` inside a ScrollView, so short pages keep their cards at natural height instead of
+    // stretching them to the window; list pages stretch their one card to the bottom.
+    in property <LayoutAlignment> vertical: stretch;
+    alignment: center;
+    padding: 24px;
+    Rectangle {
+        preferred-width: 760px;
+        max-width: 760px;
+        horizontal-stretch: 1;
+        VerticalLayout {
+            alignment: root.vertical;
+            spacing: 12px;
+            @children
+        }
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.surface;
+    border-radius: 12px;
+}
+
+export component SectionTitle inherits Text {
+    font-size: 14px;
+    font-weight: 600;
+    color: Theme.text;
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+// A settings row: label (and an optional explanation) on the left, its control on the right.
+export component SettingRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> sub;
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    spacing: 16px;
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: root.label;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+
+        if root.sub != "": Text {
+            text: root.sub;
+            font-size: 12px;
+            color: Theme.dim;
+            wrap: word-wrap;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        @children
+    }
+}
+
+export component EmptyText inherits Text {
+    color: Theme.dim;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}

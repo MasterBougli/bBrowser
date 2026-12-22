@@ -7,6 +7,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::i18n::tr;
+
 /// Ad networks and trackers that none of the sites we care about need to work.
 const BUILTIN: &[&str] = &[
     "doubleclick.net",
@@ -62,7 +64,7 @@ impl Blocklist {
         } else {
             let _ = std::fs::write(
                 path,
-                "# Un domaine à bloquer par ligne, par exemple :\n# ads.example.com\n# Le format hosts est aussi accepté : 0.0.0.0 ads.example.com\n",
+                tr!("one_domain_block_per_line"),
             );
         }
         list

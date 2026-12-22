@@ -1,0 +1,105 @@
+// The pane docked DevTools show in.
+
+import { T } from "text.slint";
+import { IconButton } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Theme } from "theme.slint";
+import { DockSide } from "types.slint";
+
+// One place DevTools can dock: a strip with the dock and close buttons, and under it the slot the
+// DevTools WebView covers. The strip is ours because the frontend runs hosted (served by the
+// remote-debugging server), and hosted DevTools show neither a dock menu nor a close button.
+export component DevtoolsPane inherits VerticalLayout {
+    // DevTools are docked here; otherwise the pane collapses to nothing.
+    in property <bool> shown;
+    in property <DockSide> side;
+    out property <length> slot-x: slot.absolute-position.x;
+    out property <length> slot-y: slot.absolute-position.y;
+    out property <length> slot-width: slot.width;
+    out property <length> slot-height: slot.height;
+    callback dock-to(DockSide);
+    callback close();
+    callback geometry-changed();
+
+    // Children placed by hand rather than by a layout, so the strip adds nothing to the pane's
+    // minimum width and the splitter's ratio stays the stretch ratio.
+    if root.shown: Rectangle {
+        height: 30px;
+        background: Theme.surface;
+
+        Path {
+            x: 10px;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: Icons.devtools;
+            stroke: Theme.icon;
+            stroke-width: 1.5px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
+
+        Text {
+            x: 34px;
+            width: max(0px, close-button.x - 4 * 28px - 34px);
+            height: parent.height;
+            text: T.developer-tools;
+            font-size: 12px;
+            color: Theme.dim;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        for d[i] in [DockSide.left, DockSide.bottom, DockSide.right]: IconButton {
+            x: close-button.x - 9px - (3 - i) * 28px;
+            y: (parent.height - self.height) / 2;
+            size: 26px;
+            icon-size: 16px;
+            icon: d == DockSide.left ? Icons.dock-left : d == DockSide.bottom ? Icons.dock-bottom : Icons.dock-right;
+            active: d == root.side;
+            clicked => {
+                root.dock-to(d);
+            }
+        }
+
+        Rectangle {
+            x: close-button.x - 6px;
+            y: (parent.height - self.height) / 2;
+            width: 1px;
+            height: 16px;
+            background: Theme.separator;
+        }
+
+        close-button := IconButton {
+            x: parent.width - self.width - 4px;
+            y: (parent.height - self.height) / 2;
+            size: 26px;
+            icon-size: 16px;
+            icon: Icons.close;
+            clicked => {
+                root.close();
+            }
+        }
+
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.border;
+        }
+    }
+
+    slot := Rectangle {
+        vertical-stretch: 1;
+        changed width => {
+            root.geometry-changed();
+        }
+        changed height => {
+            root.geometry-changed();
+        }
+        changed absolute-position => {
+            root.geometry-changed();
+        }
+    }
+}

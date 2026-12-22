@@ -5,23 +5,24 @@
 
 use std::path::Path;
 
+use crate::i18n::tr;
 use super::ImportedLogin;
 
 pub fn read_logins_file(path: &Path) -> Result<Vec<ImportedLogin>, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("Lecture impossible de {} : {e}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|e| tr!("cannot_read", file = path.display(), e = e))?;
     parse(&text).map_err(|e| format!("{} : {e}", path.display()))
 }
 
 pub fn parse(text: &str) -> Result<Vec<ImportedLogin>, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text); // UTF-8 BOM
     let mut rows = parse_rows(text).into_iter();
-    let header = rows.next().ok_or("Le fichier CSV est vide")?;
+    let header = rows.next().ok_or(tr!("csv_file_empty"))?;
     let lower: Vec<String> = header.iter().map(|h| h.trim().to_ascii_lowercase()).collect();
     let find = |names: &[&str]| lower.iter().position(|h| names.contains(&h.as_str()));
 
-    let url_i = find(&["url", "login_uri", "origin", "website", "hostname"]).ok_or("Colonne url introuvable")?;
-    let user_i = find(&["username", "login_username", "user", "login"]).ok_or("Colonne username introuvable")?;
-    let pass_i = find(&["password", "login_password", "pass"]).ok_or("Colonne password introuvable")?;
+    let url_i = find(&["url", "login_uri", "origin", "website", "hostname"]).ok_or(tr!("no_url_column_found"))?;
+    let user_i = find(&["username", "login_username", "user", "login"]).ok_or(tr!("no_username_column_found"))?;
+    let pass_i = find(&["password", "login_password", "pass"]).ok_or(tr!("no_password_column_found"))?;
 
     let mut out = Vec::new();
     for row in rows {

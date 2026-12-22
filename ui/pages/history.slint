@@ -1,0 +1,72 @@
+// The history page.
+
+import { T } from "text.slint";
+import { ListView } from "std-widgets.slint";
+import { Card, EmptyText, PageColumn, PageHeader, PillButton, SearchField } from "../controls.slint";
+import { Icons } from "../icons.slint";
+import { LinkRow } from "../link_row.slint";
+import { Theme } from "../theme.slint";
+import { LinkData } from "../types.slint";
+
+export component HistoryPage inherits Rectangle {
+    callback clear-history();
+    in property <[LinkData]> history-items;
+    callback history-search(string);
+    callback open-url(string);
+    callback open-url-new-tab(string);
+    callback remove-history(string);
+
+    Rectangle {
+        background: Theme.page;
+        PageColumn {
+            PageHeader {
+                title: T.history;
+                SearchField {
+                    width: 280px;
+                    placeholder: T.search-history;
+                    edited(text) => {
+                        root.history-search(text);
+                    }
+                }
+
+                PillButton {
+                    text: T.clear-all;
+                    clicked => {
+                        root.clear-history();
+                    }
+                }
+            }
+
+            Card {
+                vertical-stretch: 1;
+                if root.history-items.length == 0: EmptyText {
+                    y: 32px;
+                    width: parent.width;
+                    text: T.no-history;
+                }
+                ListView {
+                    y: 8px;
+                    width: parent.width;
+                    height: parent.height - 16px;
+                    for h in root.history-items: LinkRow {
+                        title: h.title;
+                        url: h.url;
+                        detail: h.detail;
+                        favicon: h.favicon;
+                        icon: Icons.history;
+                        removable: true;
+                        clicked => {
+                            root.open-url(h.url);
+                        }
+                        middle-clicked => {
+                            root.open-url-new-tab(h.url);
+                        }
+                        remove => {
+                            root.remove-history(h.url);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

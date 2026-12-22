@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+use crate::i18n::tr;
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DevtoolsDock {
@@ -58,6 +60,9 @@ pub struct Config {
     pub extra_browser_args: String,
     /// How much goes into bbrowser.log: "info", "debug" or "trace".
     pub log_level: String,
+    /// Language of the interface: "auto" for the one Windows is in, or the name of a file in `lang`.
+    pub language: String,
+    pub youtube: crate::youtube::YouTube,
 }
 
 impl Default for Config {
@@ -83,6 +88,8 @@ impl Default for Config {
             dark_mode: true,
             extra_browser_args: String::new(),
             log_level: "info".into(),
+            language: "auto".into(),
+            youtube: Default::default(),
         }
     }
 }
@@ -94,7 +101,7 @@ impl Config {
         match std::fs::read_to_string(path) {
             Ok(text) => toml::from_str::<Config>(&text)
                 .map(Config::sanitized)
-                .map_err(|e| format!("config.toml invalide, valeurs par défaut utilisées : {e}")),
+                .map_err(|e| tr!("invalid_config_toml_default_values", e = e)),
             Err(_) => {
                 let cfg = Config::default();
                 let _ = cfg.save(path);

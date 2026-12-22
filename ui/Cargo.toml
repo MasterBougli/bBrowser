@@ -1,0 +1,22 @@
+# The Slint interface, in a crate of its own: it is by far the slowest part to compile, and this way
+# a change to the Rust code does not compile it again.
+[package]
+name = "bbrowser-ui"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+slint = { version = "1.18", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "raw-window-handle-06",
+    "unstable-winit-030",
+] }
+
+[build-dependencies]
+slint-build = "1.18"
+toml = "1"

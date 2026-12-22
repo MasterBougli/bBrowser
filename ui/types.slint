@@ -1,0 +1,117 @@
+// The data Rust hands to the interface, and the choices it hands back.
+
+export enum Page { web, new-tab, bookmarks, history, extensions, settings, import, passwords }
+
+// Where docked DevTools sit beside the page.
+export enum DockSide { bottom, left, right }
+
+export struct TabData {
+    title: string,
+    url: string,
+    loading: bool,
+    discarded: bool,
+    suspended: bool,
+    pinned: bool,
+    favicon: image,
+    private: bool,
+    // Playing sound (also while muted), and muted by the user.
+    audible: bool,
+    muted: bool,
+    // What the tab shows: a web page, the new tab page, or one of the internal pages.
+    page: Page,
+}
+
+export struct LinkData {
+    title: string,
+    url: string,
+    detail: string,
+    favicon: image,
+}
+
+// A bookmarks-bar chip: a bookmark (index into the bookmarks) or a folder (url = its path).
+export struct BarItemData {
+    title: string,
+    url: string,
+    favicon: image,
+    index: int,
+    folder: bool,
+}
+
+export struct ImportProfileData {
+    // Stable id Rust uses to find the profile again.
+    id: int,
+    label: string,
+    selected: bool,
+}
+
+export struct SuggestionData {
+    title: string,
+    url: string,
+    // "search", "url", "bookmark", "history" or "tab"
+    kind: string,
+    // The open tab a "tab" suggestion switches to; -1 otherwise.
+    tab-id: int,
+}
+
+// A saved login on the passwords page. `password` stays empty until the user reveals it.
+export struct PasswordData {
+    // Index into Rust's list of saved logins.
+    id: int,
+    site: string,
+    username: string,
+    password: string,
+    revealed: bool,
+    favicon: image,
+}
+
+export struct ExtensionData {
+    id: string,
+    name: string,
+    enabled: bool,
+}
+
+// What to move over from Opera.
+export struct OperaImport {
+    bookmarks: bool,
+    history: bool,
+    passwords: bool,
+    cookies: bool,
+    site-data: bool,
+    tabs: bool,
+    autofill: bool,
+}
+
+// One switch of a list of switches.
+export struct SwitchData {
+    key: string,
+    label: string,
+    on: bool,
+}
+
+export struct LanguageData {
+    code: string,
+    name: string,
+}
+
+export struct SettingsData {
+    max-live-tabs: int,
+    suspend-after-secs: int,
+    discard-after-mins: int,
+    memory-budget-mb: int,
+    adblock: bool,
+    disable-gpu: bool,
+    restore-session: bool,
+    show-bookmarks-bar: bool,
+    search-url: string,
+    docked-devtools: bool,
+    devtools-dock: DockSide,
+    auto-update: bool,
+    mcp-enabled: bool,
+    mcp-host: string,
+    mcp-port: int,
+    dark-mode: bool,
+    // 0 info, 1 debug, 2 trace.
+    log-level: int,
+    // "auto", or the code of a language.
+    language: string,
+}

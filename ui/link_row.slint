@@ -1,0 +1,118 @@
+// One line of the bookmarks and history pages.
+
+import { IconButton } from "controls.slint";
+import { Icons } from "icons.slint";
+import { Theme } from "theme.slint";
+
+export component LinkRow inherits Rectangle {
+    in property <string> title;
+    in property <string> url;
+    in property <string> detail;
+    in property <bool> removable;
+    in property <bool> editable;
+    in property <string> icon: Icons.globe;
+    in property <image> favicon;
+    callback clicked;
+    callback middle-clicked;
+    callback remove;
+    callback edit;
+    // Ctrl as of the left press: TouchArea emits `clicked` before the release's pointer event.
+    property <bool> ctrl-press;
+
+    height: 48px;
+    background: touch.has-hover ? Theme.row-hover : transparent;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if (root.ctrl-press) {
+                root.middle-clicked();
+            } else {
+                root.clicked();
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.ctrl-press = e.modifiers.control;
+            } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) {
+                root.middle-clicked();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            if root.favicon.width > 0: Image {
+                source: root.favicon;
+                width: 16px;
+                height: 16px;
+                image-fit: contain;
+            }
+            if root.favicon.width == 0: Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.icon;
+                stroke: Theme.icon;
+                stroke-width: 1.4px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 1px;
+            Text {
+                text: root.title;
+                overflow: elide;
+                color: Theme.text;
+            }
+
+            if root.url != "" && root.url != root.title: Text {
+                text: root.url;
+                overflow: elide;
+                font-size: 12px;
+                color: Theme.dim;
+            }
+        }
+
+        if root.detail != "": Text {
+            text: root.detail;
+            vertical-alignment: center;
+            font-size: 12px;
+            color: Theme.dim;
+        }
+
+        if root.editable: VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 32px;
+                icon-size: 18px;
+                icon: Icons.edit;
+                clicked => {
+                    root.edit();
+                }
+            }
+        }
+
+        if root.removable: VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 32px;
+                icon-size: 18px;
+                icon: Icons.close;
+                clicked => {
+                    root.remove();
+                }
+            }
+        }
+    }
+}

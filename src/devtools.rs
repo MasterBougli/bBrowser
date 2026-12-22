@@ -13,6 +13,8 @@ use std::net::TcpStream;
 use std::path::Path;
 use std::time::Duration;
 
+use crate::i18n::tr;
+
 /// Reads the actual remote-debugging port Chromium chose.
 pub fn read_active_port(user_data: &Path) -> Option<u16> {
     let text = std::fs::read_to_string(user_data.join("DevToolsActivePort")).ok()?;
@@ -35,7 +37,7 @@ pub fn fetch_targets(port: u16) -> Result<Vec<Target>, String> {
         match http_get(port, path) {
             Ok(body) => match parse_targets(&body) {
                 Some(targets) => return Ok(targets),
-                None => last_err = format!("{path} n'a pas renvoyé la liste attendue : {}", snippet(&body)),
+                None => last_err = tr!("did_not_return_expected_list", path = path, body = snippet(&body)),
             },
             Err(e) => last_err = format!("{path} : {e}"),
         }
@@ -49,7 +51,7 @@ fn snippet(body: &str) -> String {
 }
 
 fn http_get(port: u16, path: &str) -> Result<String, String> {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| format!("Connexion impossible : {e}"))?;
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| tr!("cannot_connect", e = e))?;
     stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
     stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
     // Chromium's DevTools HTTP server validates the Host header and rejects anything that is not
@@ -57,7 +59,7 @@ fn http_get(port: u16, path: &str) -> Result<String, String> {
     let request = format!(
         "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
     );
-    stream.write_all(request.as_bytes()).map_err(|e| format!("Échec de la requête : {e}"))?;
+    stream.write_all(request.as_bytes()).map_err(|e| tr!("request_failed", e = e))?;
 
     // Read until the response is whole or the server closes the connection. A timeout after some
     // data has arrived is not fatal — keep whatever we got and try to parse it.
@@ -73,7 +75,7 @@ fn http_get(port: u16, path: &str) -> Result<String, String> {
                 }
             }
             Err(_) if !raw.is_empty() => break,
-            Err(e) => return Err(format!("Lecture de la réponse impossible : {e}")),
+            Err(e) => return Err(tr!("cannot_read_response", e = e)),
         }
     }
     let response = String::from_utf8_lossy(&raw).into_owned();

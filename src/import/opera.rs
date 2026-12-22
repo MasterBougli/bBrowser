@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::crypto::{self, Key};
+use crate::i18n::tr;
 use super::{copy_db, open_db, ImportedLogin};
 
 /// What still has to be moved, kept in `pending-import.json` across the restart. It names the
@@ -55,7 +56,7 @@ pub fn read_logins(profile: &Path, key: &Key, scratch: &Path) -> Result<(Vec<Imp
     let conn = open_db(&copy_db(&profile.join("Login Data"), scratch, "opera-logins.sqlite")?)?;
     let mut stmt = conn
         .prepare("SELECT origin_url, signon_realm, username_value, password_value FROM logins WHERE blacklisted_by_user = 0")
-        .map_err(|e| format!("Lecture des mots de passe impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_passwords", e = e))?;
     let rows = stmt
         .query_map([], |row| {
             Ok((
@@ -65,7 +66,7 @@ pub fn read_logins(profile: &Path, key: &Key, scratch: &Path) -> Result<(Vec<Imp
                 row.get::<_, Option<Vec<u8>>>(3)?.unwrap_or_default(),
             ))
         })
-        .map_err(|e| format!("Lecture des mots de passe impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_passwords", e = e))?;
     let (mut logins, mut failed) = (Vec::new(), 0);
     for (origin, realm, username, value) in rows.filter_map(Result::ok) {
         match crypto::decrypt_v10(key, &value).and_then(|p| String::from_utf8(p).ok()) {
@@ -119,7 +120,7 @@ const HOST_HASH_LEN: usize = 32;
 /// `now` (Unix seconds) leaves out cookies that have expired.
 pub fn read_cookies(profile: &Path, key: &Key, scratch: &Path, now: u64) -> Result<Cookies, String> {
     let conn = open_db(&copy_db(&profile.join("Network/Cookies"), scratch, "opera-cookies.sqlite")?)?;
-    let err = |e: rusqlite::Error| format!("Lecture des cookies impossible : {e}");
+    let err = |e: rusqlite::Error| tr!("cannot_read_cookies", e = e);
     let version: i64 = conn
         .query_row("SELECT value FROM meta WHERE key = 'version'", [], |r| r.get::<_, String>(0))
         .ok()
@@ -224,7 +225,7 @@ pub fn copy_site_data(profile: &Path, own_profile: &Path, backup: &Path) -> Resu
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
-    let err = |e: std::io::Error| format!("Copie impossible de {} : {e}", from.display());
+    let err = |e: std::io::Error| tr!("cannot_copy", file = from.display(), e = e);
     std::fs::create_dir_all(to).map_err(err)?;
     for entry in std::fs::read_dir(from).map_err(err)? {
         let entry = entry.map_err(err)?;
@@ -245,9 +246,9 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
 /// `Web Data`. Must run before WebView2 starts.
 pub fn copy_autofill(profile: &Path, own_web_data: &Path, scratch: &Path) -> Result<usize, String> {
     if !own_web_data.is_file() {
-        return Err("La base de saisie automatique de WebView2 n'existe pas encore.".into());
+        return Err(tr!("webview2_autofill_database_does_not").into());
     }
-    let err = |e: rusqlite::Error| format!("Import de la saisie automatique impossible : {e}");
+    let err = |e: rusqlite::Error| tr!("cannot_import_autofill_data", e = e);
     let source = open_db(&copy_db(&profile.join("Web Data"), scratch, "opera-webdata.sqlite")?)?;
     let own = open_db(own_web_data)?;
     let mut stmt = source

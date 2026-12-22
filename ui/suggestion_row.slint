@@ -1,0 +1,74 @@
+// One line of the address bar's suggestions.
+
+import { T } from "text.slint";
+import { Icons } from "icons.slint";
+import { Theme } from "theme.slint";
+import { SuggestionData } from "types.slint";
+
+// A row of the omnibox dropdown; its icon and text line up with the omnibox's own.
+export component SuggestionRow inherits Rectangle {
+    in property <SuggestionData> item;
+    in property <bool> selected;
+    callback clicked;
+    callback middle-clicked;
+
+    height: 36px;
+    background: root.selected ? Theme.hover : touch.has-hover ? Theme.row-hover : transparent;
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) {
+                root.middle-clicked();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 16px;
+        Rectangle {
+            width: 22px;
+            Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.item.kind == "search" ? Icons.search : root.item.kind == "bookmark" ? Icons.star : root.item.kind == "history" ? Icons.history : root.item.kind == "tab" ? Icons.tab : Icons.globe;
+                stroke: Theme.icon;
+                stroke-width: 1.75px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+        }
+
+        Rectangle {
+            width: 8px;
+        }
+
+        Text {
+            text: root.item.title;
+            font-size: 14px;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            max-width: self.preferred-width;
+        }
+
+        if root.item.kind == "bookmark" || root.item.kind == "history" || root.item.kind == "tab": Text {
+            text: root.item.kind == "tab" ? T.switch-tab : " – " + root.item.url;
+            font-size: 14px;
+            color: Theme.accent;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.item.kind != "bookmark" && root.item.kind != "history" && root.item.kind != "tab": Rectangle {
+            horizontal-stretch: 1;
+        }
+    }
+}

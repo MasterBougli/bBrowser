@@ -1,0 +1,202 @@
+// The import page: Opera GX first, then the other browsers.
+
+import { T } from "text.slint";
+import { ScrollView, CheckBox } from "std-widgets.slint";
+import { Card, PageColumn, PageHeader, PillButton, SectionTitle } from "../controls.slint";
+import { Theme } from "../theme.slint";
+import { ImportProfileData, OperaImport } from "../types.slint";
+
+export component ImportPage inherits Rectangle {
+    in property <string> import-message;
+    callback import-opera(OperaImport);
+    callback import-passwords-csv();
+    in-out property <[ImportProfileData]> import-profiles;
+    callback import-run(bool, bool);
+    in property <string> opera-message;
+    in property <string> opera-name;
+    callback refresh-import();
+
+    Rectangle {
+        background: Theme.page;
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            PageColumn {
+                vertical: start;
+                PageHeader {
+                    title: T.import-from-another-browser;
+                    PillButton {
+                        text: T.detect-again;
+                        clicked => {
+                            root.refresh-import();
+                        }
+                    }
+                }
+
+                if root.opera-name != "": SectionTitle {
+                    text: T.bring-everything-over-from + root.opera-name;
+                }
+
+                if root.opera-name != "": Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text {
+                            text: T.first-close + root.opera-name + T.completely-bbrowser-restarts-by-itself + root.opera-name + T.not-changed-bank-cards-not;
+                            wrap: word-wrap;
+                            color: Theme.text;
+                        }
+
+                        opera-bookmarks := CheckBox {
+                            text: T.bookmarks-speed-dial;
+                            checked: true;
+                        }
+
+                        opera-history := CheckBox {
+                            text: T.history;
+                            checked: true;
+                        }
+
+                        opera-passwords := CheckBox {
+                            text: T.saved-passwords;
+                            checked: true;
+                        }
+
+                        opera-cookies := CheckBox {
+                            text: T.sessions-stay-signed-sites-cookies;
+                            checked: true;
+                        }
+
+                        opera-site-data := CheckBox {
+                            text: T.site-data-tokens-local-storage;
+                            checked: true;
+                        }
+
+                        opera-tabs := CheckBox {
+                            text: T.open-tabs;
+                            checked: true;
+                        }
+
+                        opera-autofill := CheckBox {
+                            text: T.form-autofill;
+                            checked: true;
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            PillButton {
+                                text: T.import-everything;
+                                primary: true;
+                                clicked => {
+                                    root.import-opera({
+                                        bookmarks: opera-bookmarks.checked,
+                                        history: opera-history.checked,
+                                        passwords: opera-passwords.checked,
+                                        cookies: opera-cookies.checked,
+                                        site-data: opera-site-data.checked,
+                                        tabs: opera-tabs.checked,
+                                        autofill: opera-autofill.checked,
+                                    });
+                                }
+                            }
+                        }
+
+                        if root.opera-message != "": Text {
+                            text: root.opera-message;
+                            wrap: word-wrap;
+                            color: Theme.text;
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.bookmarks-history-from-another-browser;
+                }
+
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text {
+                            text: T.reads-browser-files-directly-with;
+                            wrap: word-wrap;
+                            color: Theme.text;
+                        }
+
+                        if root.import-profiles.length == 0: Text {
+                            text: T.no-chrome-edge-brave-or;
+                            color: Theme.dim;
+                        }
+
+                        for p[i] in root.import-profiles: CheckBox {
+                            text: p.label;
+                            checked: p.selected;
+                            toggled => {
+                                root.import-profiles[i].selected = self.checked;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 16px;
+                            padding-top: 4px;
+                            alignment: start;
+                            import-bookmarks := CheckBox {
+                                text: T.bookmarks;
+                                checked: true;
+                            }
+
+                            import-history := CheckBox {
+                                text: T.history;
+                                checked: true;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            PillButton {
+                                text: T.import-ticked-profiles;
+                                primary: true;
+                                clicked => {
+                                    root.import-run(import-bookmarks.checked, import-history.checked);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle {
+                    text: T.passwords;
+                }
+
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text {
+                            text: T.for-other-browsers-export-your;
+                            wrap: word-wrap;
+                            color: Theme.dim;
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            PillButton {
+                                text: T.choose-csv-file;
+                                clicked => {
+                                    root.import-passwords-csv();
+                                }
+                            }
+                        }
+
+                        if root.import-message != "": Text {
+                            text: root.import-message;
+                            wrap: word-wrap;
+                            color: Theme.text;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

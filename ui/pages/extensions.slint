@@ -1,0 +1,126 @@
+// The extensions page.
+
+import { T } from "text.slint";
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Card, Divider, PageColumn, PageHeader, PillButton, SettingRow, Toggle } from "../controls.slint";
+import { Theme } from "../theme.slint";
+import { ExtensionData } from "../types.slint";
+
+export component ExtensionsPage inherits Rectangle {
+    in property <bool> extension-installing;
+    in property <[ExtensionData]> extensions;
+    in property <string> extensions-message;
+    callback install-extension(string);
+    callback open-extensions-folder();
+    callback reload-extensions();
+    callback remove-extension(string);
+    callback toggle-extension(string, bool);
+
+    Rectangle {
+        background: Theme.page;
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            PageColumn {
+                vertical: start;
+                PageHeader {
+                    title: "Extensions";
+                    PillButton {
+                        text: T.open-extensions-folder;
+                        clicked => {
+                            root.open-extensions-folder();
+                        }
+                    }
+
+                    PillButton {
+                        text: T.reload;
+                        clicked => {
+                            root.reload-extensions();
+                        }
+                    }
+                }
+
+                Card {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 12px;
+                        Text {
+                            text: T.paste-address-extension-from-chrome;
+                            wrap: word-wrap;
+                            color: Theme.text;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            store-url := LineEdit {
+                                placeholder-text: T.https-chromewebstore-google-com-detail;
+                                horizontal-stretch: 1;
+                                enabled: !root.extension-installing;
+                                accepted => {
+                                    root.install-extension(self.text);
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                PillButton {
+                                    text: root.extension-installing ? T.installing : T.install;
+                                    enabled: !root.extension-installing && store-url.text != "";
+                                    primary: true;
+                                    clicked => {
+                                        root.install-extension(store-url.text);
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: T.or-put-extension-unpacked-folder;
+                            wrap: word-wrap;
+                            font-size: 12px;
+                            color: Theme.dim;
+                        }
+
+                        if root.extensions-message != "": Text {
+                            text: root.extensions-message;
+                            wrap: word-wrap;
+                            color: Theme.text;
+                        }
+                    }
+                }
+
+                if root.extensions.length > 0: Card {
+                    VerticalLayout {
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+                        for ext[i] in root.extensions: VerticalLayout {
+                            if i > 0: Divider { }
+                            SettingRow {
+                                label: ext.name;
+                                HorizontalLayout {
+                                    spacing: 16px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Toggle {
+                                            checked: ext.enabled;
+                                            toggled => {
+                                                root.toggle-extension(ext.id, self.checked);
+                                            }
+                                        }
+                                    }
+
+                                    PillButton {
+                                        text: T.remove;
+                                        clicked => {
+                                            root.remove-extension(ext.id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

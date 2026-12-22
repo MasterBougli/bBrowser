@@ -35,6 +35,7 @@ use crate::devtools;
 use crate::import::opera::{Cookie, SameSite};
 use crate::logging::{debug, log};
 use crate::shortcuts::{self, Modifiers, Shortcut};
+use crate::i18n::tr;
 use crate::tabs::TabId;
 
 thread_local! {
@@ -313,7 +314,7 @@ pub fn create_environment(
         done(match (result, env) {
             (Ok(()), Some(env)) => Ok(env),
             (Err(e), _) => Err(hresult_message(&e)),
-            (Ok(()), None) => Err("WebView2 n'a pas renvoyé d'environnement".into()),
+            (Ok(()), None) => Err(tr!("webview2_returned_no_environment").into()),
         });
         Ok(())
     }));
@@ -342,7 +343,7 @@ pub fn create_controller(
         done(match (result, controller) {
             (Ok(()), Some(c)) => Ok(c),
             (Err(e), _) => Err(hresult_message(&e)),
-            (Ok(()), None) => Err("WebView2 n'a pas renvoyé de contrôleur".into()),
+            (Ok(()), None) => Err(tr!("webview2_returned_no_controller").into()),
         });
         Ok(())
     }));
@@ -357,7 +358,7 @@ pub fn create_controller(
                     .CreateCoreWebView2ControllerWithOptions(parent, &options, &handler)
                     .map_err(|e| hresult_message(&e));
             }
-            return Err("Cette version de WebView2 Runtime ne gère pas le mode privé".into());
+            return Err(tr!("webview2_runtime_version_does_not").into());
         }
         env.CreateCoreWebView2Controller(parent, &handler).map_err(|e| hresult_message(&e))
     }
@@ -833,7 +834,7 @@ impl WebView {
 
     pub fn capture_png(&self, done: impl FnOnce(Result<Vec<u8>, String>) + 'static) {
         let Some(stream) = (unsafe { windows::Win32::UI::Shell::SHCreateMemStream(None) }) else {
-            done(Err("Création du tampon d'image impossible".into()));
+            done(Err(tr!("cannot_create_image_buffer").into()));
             return;
         };
         let for_read = stream.clone();
@@ -1163,7 +1164,7 @@ pub fn add_extension(
         done(match (result, ext) {
             (Ok(()), Some(ext)) => extension_info(&ext).map_err(|e| hresult_message(&e)),
             (Err(e), _) => Err(hresult_message(&e)),
-            (Ok(()), None) => Err("Aucune extension renvoyée".into()),
+            (Ok(()), None) => Err(tr!("no_extension_returned").into()),
         });
         Ok(())
     }));
@@ -1189,7 +1190,7 @@ pub fn change_extension(
             Ok(list) => list.into_iter().find(|e| extension_info(e).is_ok_and(|i| i.id == id)),
             Err(e) => return done(Err(e)),
         };
-        let Some(ext) = ext else { return done(Err("Extension introuvable".into())) };
+        let Some(ext) = ext else { return done(Err(tr!("extension_not_found").into())) };
         let outcome = unsafe {
             match change {
                 ExtensionChange::Enable(enabled) => {

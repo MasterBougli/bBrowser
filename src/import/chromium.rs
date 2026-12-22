@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use crate::i18n::tr;
 use super::{copy_db, open_db, BrowserKind, ImportData, ImportedBookmark, ImportedVisit, Profile, Selection};
 
 /// Lists profiles under a Chromium `User Data` directory, named from `Local State`.
@@ -78,8 +79,8 @@ pub fn read_bookmarks(path: &Path) -> Result<Vec<ImportedBookmark>, String> {
     if !path.is_file() {
         return Ok(Vec::new());
     }
-    let text = std::fs::read_to_string(path).map_err(|e| format!("Lecture des favoris impossible : {e}"))?;
-    let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("Format des favoris invalide : {e}"))?;
+    let text = std::fs::read_to_string(path).map_err(|e| tr!("cannot_read_bookmarks", e = e))?;
+    let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| tr!("invalid_bookmarks_format", e = e))?;
     let mut out = Vec::new();
     if let Some(roots) = json.get("roots").and_then(|v| v.as_object()) {
         // "書籤列" keeps items at the top level; other roots become named folders.
@@ -87,7 +88,7 @@ pub fn read_bookmarks(path: &Path) -> Result<Vec<ImportedBookmark>, String> {
             let top = match root_key.as_str() {
                 "bookmark_bar" => String::new(),
                 "other" => crate::storage::OTHER_FOLDER.to_string(),
-                "synced" => "Favoris mobiles".to_string(),
+                "synced" => tr!("mobile_bookmarks").to_string(),
                 "custom_root" => {
                     walk_opera_roots(node, &mut out);
                     continue;
@@ -110,9 +111,9 @@ pub fn read_bookmarks(path: &Path) -> Result<Vec<ImportedBookmark>, String> {
 /// bookmarks" folder, and so on. The trash stays behind.
 fn walk_opera_roots(custom_root: &serde_json::Value, out: &mut Vec<ImportedBookmark>) {
     for (key, folder) in [
-        ("speedDial", "Accès rapide"),
+        ("speedDial", tr!("speed_dial")),
         ("userRoot", crate::storage::OTHER_FOLDER),
-        ("unsorted", "Non triés"),
+        ("unsorted", tr!("unsorted")),
         ("pinboard", "Pinboards"),
         ("unsyncedPinboard", "Pinboards"),
     ] {
@@ -152,7 +153,7 @@ fn read_history(path: &Path, scratch: &Path) -> Result<Vec<ImportedVisit>, Strin
             "SELECT url, title, visit_count, last_visit_time FROM urls \
              WHERE hidden = 0 AND url LIKE 'http%' ORDER BY last_visit_time DESC LIMIT ?1",
         )
-        .map_err(|e| format!("Lecture de l'historique impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_history", e = e))?;
     let rows = stmt
         .query_map([crate::storage::MAX_HISTORY as i64], |row| {
             let url: String = row.get(0)?;
@@ -161,7 +162,7 @@ fn read_history(path: &Path, scratch: &Path) -> Result<Vec<ImportedVisit>, Strin
             let ts: i64 = row.get(3)?;
             Ok(ImportedVisit { url, title, visits: visits.max(0) as u32, last_visit: chromium_time(ts) })
         })
-        .map_err(|e| format!("Lecture de l'historique impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_history", e = e))?;
     Ok(rows.filter_map(Result::ok).collect())
 }
 

@@ -6,6 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::i18n::tr;
+
 /// Where releases are published.
 pub const RELEASES_API: &str = "https://api.github.com/repos/MasterBougli/bBrowser/releases/latest";
 
@@ -105,13 +107,13 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
         Ok(meta) if meta.len() > 1024 => {}
         _ => {
             let _ = std::fs::remove_file(&staged);
-            return Applied::Failed("Téléchargement incomplet, supprimé".into());
+            return Applied::Failed(tr!("incomplete_download_deleted").into());
         }
     }
 
     let retired = retired_exe(exe);
     if let Err(e) = std::fs::rename(exe, &retired) {
-        return Applied::Failed(format!("Impossible de déplacer l'ancienne version : {e}"));
+        return Applied::Failed(tr!("cannot_move_old_version", e = e));
     }
     match std::fs::rename(&staged, exe).or_else(|_| std::fs::copy(&staged, exe).map(|_| ())) {
         Ok(()) => {
@@ -121,7 +123,7 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
         Err(e) => {
             // Put the old one back so the browser still starts.
             let _ = std::fs::rename(&retired, exe);
-            Applied::Failed(format!("Impossible d'installer la nouvelle version : {e}"))
+            Applied::Failed(tr!("cannot_install_new_version", e = e))
         }
     }
 }
@@ -132,13 +134,13 @@ pub fn download(release: &Available, data_dir: &Path) -> Result<(), String> {
     // 200 MB is far more than the real binary and still bounded.
     let bytes = crate::net::get(&release.exe_url, "application/octet-stream", 200 * 1024 * 1024)?;
     if bytes.len() < 1024 || &bytes[..2] != b"MZ" {
-        return Err("Le fichier téléchargé n'est pas un programme Windows".into());
+        return Err(tr!("downloaded_file_not_windows_program").into());
     }
     let staged = staged_exe(data_dir);
     if let Some(parent) = staged.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("Création du dossier de mise à jour impossible : {e}"))?;
+        std::fs::create_dir_all(parent).map_err(|e| tr!("cannot_create_update_folder", e = e))?;
     }
-    crate::paths::write_atomic(&staged, &bytes).map_err(|e| format!("Écriture de la mise à jour impossible : {e}"))
+    crate::paths::write_atomic(&staged, &bytes).map_err(|e| tr!("cannot_write_update", e = e))
 }
 
 /// Asks GitHub whether there is a newer release. Windows-only: it needs WinHTTP.

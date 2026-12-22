@@ -344,6 +344,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
+ "bbrowser-ui",
  "embed-resource",
  "getrandom 0.2.17",
  "png 0.17.16",
@@ -353,12 +354,20 @@ dependencies = [
  "serde",
  "serde_json",
  "slint",
- "slint-build",
  "toml",
  "webview2-com",
  "windows",
  "windows-core",
  "zip",
+]
+
+[[package]]
+name = "bbrowser-ui"
+version = "0.1.0"
+dependencies = [
+ "slint",
+ "slint-build",
+ "toml",
 ]
 
 [[package]]

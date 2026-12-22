@@ -14,6 +14,7 @@ use std::path::Path;
 
 
 use super::crypto::{self, Key};
+use crate::i18n::tr;
 use super::{origin_of, ImportedLogin};
 
 #[derive(Debug, Default)]
@@ -26,12 +27,12 @@ pub struct Applied {
 /// (WebView2 creates it on its first run); callers defer the import otherwise.
 pub fn apply(login_data: &Path, key: &Key, logins: &[ImportedLogin]) -> Result<Applied, String> {
     if !login_data.is_file() {
-        return Err("La base de mots de passe de WebView2 n'existe pas encore : utilise le navigateur une fois, puis redémarre-le pour terminer l'import.".into());
+        return Err(tr!("webview2_password_database_does_not").into());
     }
     let conn = super::open_db(login_data)?;
     let columns = table_columns(&conn, "logins")?;
     if !columns.contains("password_value") || !columns.contains("signon_realm") {
-        return Err("Format inattendu de la base de mots de passe WebView2 : import des mots de passe ignoré.".into());
+        return Err(tr!("unexpected_format_webview2_password_database").into());
     }
     let existing = existing_keys(&conn)?;
 
@@ -74,7 +75,7 @@ pub fn read(login_data: &Path) -> Result<Vec<SavedLogin>, String> {
             "SELECT signon_realm, username_value, password_value FROM logins
              WHERE blacklisted_by_user = 0",
         )
-        .map_err(|e| format!("Lecture des mots de passe impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_passwords", e = e))?;
     let rows = stmt
         .query_map([], |row| {
             Ok(SavedLogin {
@@ -83,7 +84,7 @@ pub fn read(login_data: &Path) -> Result<Vec<SavedLogin>, String> {
                 password_value: row.get::<_, Option<Vec<u8>>>(2)?.unwrap_or_default(),
             })
         })
-        .map_err(|e| format!("Lecture des mots de passe impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_passwords", e = e))?;
     let mut logins: Vec<SavedLogin> = rows.filter_map(Result::ok).collect();
     logins.sort_by(|a, b| (site_of(&a.realm), &a.username).cmp(&(site_of(&b.realm), &b.username)));
     Ok(logins)
@@ -98,14 +99,14 @@ pub fn site_of(realm: &str) -> &str {
 
 fn table_columns(conn: &rusqlite::Connection, table: &str) -> Result<BTreeSet<String>, String> {
     let mut stmt =
-        conn.prepare(&format!("PRAGMA table_info({table})")).map_err(|e| format!("Lecture de la structure de la base impossible : {e}"))?;
+        conn.prepare(&format!("PRAGMA table_info({table})")).map_err(|e| tr!("cannot_read_database_structure", e = e))?;
     let cols = stmt
         .query_map([], |row| row.get::<_, String>(1))
-        .map_err(|e| format!("Lecture de la structure de la base impossible : {e}"))?
+        .map_err(|e| tr!("cannot_read_database_structure", e = e))?
         .filter_map(Result::ok)
         .collect::<BTreeSet<_>>();
     if cols.is_empty() {
-        return Err("Table logins introuvable".into());
+        return Err(tr!("no_logins_table_found").into());
     }
     Ok(cols)
 }
@@ -113,10 +114,10 @@ fn table_columns(conn: &rusqlite::Connection, table: &str) -> Result<BTreeSet<St
 fn existing_keys(conn: &rusqlite::Connection) -> Result<BTreeSet<(String, String)>, String> {
     let mut stmt = conn
         .prepare("SELECT signon_realm, username_value FROM logins")
-        .map_err(|e| format!("Lecture des mots de passe existants impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_existing_passwords", e = e))?;
     let rows = stmt
         .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?.unwrap_or_default())))
-        .map_err(|e| format!("Lecture des mots de passe existants impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_existing_passwords", e = e))?;
     Ok(rows.filter_map(Result::ok).collect())
 }
 
@@ -181,7 +182,7 @@ fn insert_login(
     }
     values.push(&password_value);
 
-    conn.execute(&sql, rusqlite::params_from_iter(values)).map_err(|e| format!("Écriture d'un mot de passe impossible : {e}"))?;
+    conn.execute(&sql, rusqlite::params_from_iter(values)).map_err(|e| tr!("cannot_write_password", e = e))?;
     Ok(())
 }
 

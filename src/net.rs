@@ -12,6 +12,8 @@ use windows::Win32::Networking::WinHttp::{
     WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION, WINHTTP_QUERY_STATUS_CODE,
 };
 
+use crate::i18n::tr;
+
 /// Closes a WinHTTP handle when it goes out of scope, including on the error paths.
 struct Handle(*mut core::ffi::c_void);
 
@@ -33,11 +35,11 @@ struct Url<'a> {
 }
 
 fn parse_url(url: &str) -> Result<Url<'_>, String> {
-    let (scheme, rest) = url.split_once("://").ok_or_else(|| format!("Adresse invalide : {url}"))?;
+    let (scheme, rest) = url.split_once("://").ok_or_else(|| tr!("invalid_address", url = url))?;
     let secure = match scheme.to_ascii_lowercase().as_str() {
         "https" => true,
         "http" => false,
-        other => return Err(format!("Protocole non pris en charge : {other}")),
+        other => return Err(tr!("unsupported_protocol", other = other)),
     };
     let split = rest.find('/').unwrap_or(rest.len());
     let (authority, path) = rest.split_at(split);
@@ -49,7 +51,7 @@ fn parse_url(url: &str) -> Result<Url<'_>, String> {
         _ => (authority, if secure { 443 } else { 80 }),
     };
     if host.is_empty() {
-        return Err(format!("Adresse sans nom d'hôte : {url}"));
+        return Err(tr!("address_without_host_name", url = url));
     }
     Ok(Url { host, port, path, secure })
 }
@@ -75,11 +77,11 @@ fn send(url: &str, accept: &str, follow_redirects: bool) -> Result<Response, Str
             0,
         ));
         if session.0.is_null() {
-            return Err("Impossible d'ouvrir une session WinHTTP".into());
+            return Err(tr!("cannot_open_winhttp_session").into());
         }
         let connect = Handle(WinHttpConnect(session.0, &HSTRING::from(parsed.host), parsed.port, 0));
         if connect.0.is_null() {
-            return Err(format!("Connexion impossible à {}", parsed.host));
+            return Err(tr!("cannot_connect_to", host = parsed.host));
         }
         let flags = if parsed.secure { WINHTTP_FLAG_SECURE } else { Default::default() };
         let request = Handle(WinHttpOpenRequest(
@@ -92,19 +94,19 @@ fn send(url: &str, accept: &str, follow_redirects: bool) -> Result<Response, Str
             flags,
         ));
         if request.0.is_null() {
-            return Err("Impossible de créer la requête HTTP".into());
+            return Err(tr!("cannot_create_http_request").into());
         }
         if !follow_redirects {
             let option = WINHTTP_DISABLE_REDIRECTS.to_ne_bytes();
             WinHttpSetOption(Some(request.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&option))
-                .map_err(|e| format!("Impossible de configurer la requête HTTP : {e}"))?;
+                .map_err(|e| tr!("cannot_set_up_http_request", e = e))?;
         }
 
         // GitHub's API needs a User-Agent and an explicit Accept.
         let headers: Vec<u16> =
             format!("User-Agent: bBrowser\r\nAccept: {accept}\r\n").encode_utf16().collect();
-        WinHttpSendRequest(request.0, Some(&headers), None, 0, 0, 0).map_err(|e| format!("Échec de l'envoi : {e}"))?;
-        WinHttpReceiveResponse(request.0, std::ptr::null_mut()).map_err(|e| format!("Aucune réponse : {e}"))?;
+        WinHttpSendRequest(request.0, Some(&headers), None, 0, 0, 0).map_err(|e| tr!("sending_failed", e = e))?;
+        WinHttpReceiveResponse(request.0, std::ptr::null_mut()).map_err(|e| tr!("no_response", e = e))?;
 
         let mut status: u32 = 0;
         let mut size = std::mem::size_of::<u32>() as u32;
@@ -116,7 +118,7 @@ fn send(url: &str, accept: &str, follow_redirects: bool) -> Result<Response, Str
             &mut size,
             std::ptr::null_mut(),
         )
-        .map_err(|e| format!("Lecture du code de réponse impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_status_code", e = e))?;
         Ok(Response { request, _connect: connect, _session: session, status })
     }
 }
@@ -126,14 +128,14 @@ fn send(url: &str, accept: &str, follow_redirects: bool) -> Result<Response, Str
 pub fn get(url: &str, accept: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
     let response = send(url, accept, true)?;
     if !(200..300).contains(&response.status) {
-        return Err(format!("Le serveur a répondu HTTP {}", response.status));
+        return Err(tr!("server_answered_http", status = response.status));
     }
     let request = &response.request;
     unsafe {
         let mut body = Vec::new();
         loop {
             let mut available: u32 = 0;
-            WinHttpQueryDataAvailable(request.0, &mut available).map_err(|e| format!("Échec de lecture : {e}"))?;
+            WinHttpQueryDataAvailable(request.0, &mut available).map_err(|e| tr!("reading_failed", e = e))?;
             if available == 0 {
                 break;
             }
@@ -142,13 +144,13 @@ pub fn get(url: &str, accept: &str, max_bytes: usize) -> Result<Vec<u8>, String>
             body.resize(start + want, 0);
             let mut read: u32 = 0;
             WinHttpReadData(request.0, body[start..].as_mut_ptr() as *mut _, want as u32, &mut read)
-                .map_err(|e| format!("Échec de lecture : {e}"))?;
+                .map_err(|e| tr!("reading_failed", e = e))?;
             body.truncate(start + read as usize);
             if read == 0 {
                 break;
             }
             if body.len() > max_bytes {
-                return Err(format!("Contenu supérieur à la limite de {max_bytes} octets"));
+                return Err(tr!("content_over_byte_limit", max_bytes = max_bytes));
             }
         }
         Ok(body)
@@ -160,7 +162,7 @@ pub fn get(url: &str, accept: &str, max_bytes: usize) -> Result<Vec<u8>, String>
 pub fn redirect_target(url: &str) -> Result<String, String> {
     let response = send(url, "*/*", false)?;
     if !(300..400).contains(&response.status) {
-        return Err(format!("Le serveur a répondu HTTP {}, sans redirection", response.status));
+        return Err(tr!("server_answered_http_without_redirect", status = response.status));
     }
     let mut buffer = vec![0u16; 4096];
     let mut size = (buffer.len() * 2) as u32;
@@ -173,7 +175,7 @@ pub fn redirect_target(url: &str) -> Result<String, String> {
             &mut size,
             std::ptr::null_mut(),
         )
-        .map_err(|e| format!("Lecture de la redirection impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_redirect", e = e))?;
     }
     Ok(String::from_utf16_lossy(&buffer[..size as usize / 2]))
 }

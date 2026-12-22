@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::i18n::tr;
+
 pub fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -356,7 +358,7 @@ pub fn suggestions(
         let is_search = target == search_url.replace("{}", &crate::url_input::encode_query(query.trim()));
         out.push(Suggestion {
             kind: if is_search { SuggestionKind::Search } else { SuggestionKind::Url },
-            title: if is_search { format!("Rechercher « {} »", query.trim()) } else { target.clone() },
+            title: if is_search { tr!("search", text = query.trim()) } else { target.clone() },
             url: target,
         });
     } else {
@@ -474,10 +476,10 @@ impl Session {
 pub fn relative_time(then: u64, now: u64) -> String {
     let d = now.saturating_sub(then);
     match d {
-        0..=59 => "À l'instant".into(),
-        60..=3599 => format!("Il y a {} min", d / 60),
-        3600..=86_399 => format!("Il y a {} h", d / 3600),
-        _ => format!("Il y a {} j", d / 86_400),
+        0..=59 => tr!("just_now").into(),
+        60..=3599 => tr!("min_ago", minutes = d / 60),
+        3600..=86_399 => tr!("h_ago", hours = d / 3600),
+        _ => tr!("d_ago", days = d / 86_400),
     }
 }
 

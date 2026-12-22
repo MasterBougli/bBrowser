@@ -7,6 +7,7 @@ mod adblock;
 mod config;
 mod crx;
 mod devtools;
+mod i18n;
 mod import;
 mod logging;
 mod mcp;
@@ -16,6 +17,7 @@ mod storage;
 mod tabs;
 mod update;
 mod url_input;
+mod youtube;
 
 #[cfg(windows)]
 mod app;

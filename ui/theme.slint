@@ -1,0 +1,36 @@
+// Colors, light and dark.
+
+export global Theme {
+    // Dark mode, and while a private tab is in front, like Chrome's incognito window (dark values
+    // sampled off Chrome 155's).
+    in-out property <bool> dark;
+    out property <color> frame: dark ? #2b2b2b : #dde3e9;
+    out property <color> surface: dark ? #3c3c3c : #ffffff;
+    // Behind the cards of internal pages.
+    out property <color> page: dark ? #282828 : #f3f6fb;
+    out property <color> field: dark ? #282828 : #edf2fa;
+    out property <color> field-hover: dark ? #323232 : #e2e8f1;
+    out property <color> text: dark ? #e3e3e3 : #1f1f1f;
+    out property <color> icon: dark ? #c7c7c7 : #474747;
+    out property <color> dim: dark ? #ababab : #5e5e5e;
+    out property <color> disabled: dark ? #6b6b6b : #b0b3b6;
+    out property <color> hover: dark ? #ffffff1a : #1f1f1f14;
+    out property <color> pressed: dark ? #ffffff29 : #1f1f1f24;
+    out property <color> row-hover: dark ? #ffffff0f : #1f1f1f0a;
+    out property <color> border: dark ? #444746 : #e1e3e1;
+    out property <color> outline: dark ? #5e5e5e : #c4c7c5;
+    out property <color> separator: dark ? #5e5e5e : #c7c7c7;
+    // A hovered background tab, as a solid color so its title fade can blend into it.
+    out property <color> tab-hover: dark ? #333333 : #ecf0f3;
+    out property <color> private-tab: #46465a;
+    out property <color> private-tab-hover: #55556a;
+    out property <color> accent: dark ? #a8c7fa : #0b57d0;
+    out property <color> accent-hover: dark ? #bcd3fb : #1a62d6;
+    out property <color> accent-pressed: dark ? #d3e3fd : #0a4cb8;
+    // Text on an accent-filled button.
+    out property <color> on-accent: dark ? #062e6f : #ffffff;
+    out property <color> danger: dark ? #f2b8b5 : #c42b1c;
+    out property <color> selection: dark ? #4a6290 : #a8c7fa;
+    // The disc behind a new-tab tile's icon.
+    out property <color> tile: dark ? #4a4a4a : #f1f3f4;
+}

@@ -1,0 +1,438 @@
+# bBrowser's texts in English. Change only what is to the right of the = sign.
+# Keep the {words in braces}, \n (new line) and \t (shortcut on the right of a menu) as they are.
+# A copy of this file in bBrowser\data\lang replaces these texts without compiling again.
+
+language = "English"
+
+# ---- Main window
+search_or_enter_address = "Search or enter an address"
+other_bookmarks = "Other bookmarks"
+restart_now = "Restart now"
+loading = "Loading…"
+not_secure = "Not secure"
+
+# ---- Tabs
+private_tab = "Private tab"
+new_tab = "New tab"
+
+# ---- Developer tools
+developer_tools = "Developer tools"
+
+# ---- "Edit bookmark" window
+edit_bookmark = "Edit bookmark"
+name = "Name"
+address = "Address"
+folder = "Folder"
+empty_bookmarks_bar = "Empty = bookmarks bar"
+remove = "Remove"
+cancel = "Cancel"
+save = "Save"
+
+# ---- Address bar suggestions
+switch_tab = " – Switch to this tab"
+
+# ---- New tab
+your_most_visited_sites_will = "Your most visited sites will show up here."
+tip_right_click_tab_pin = "Tip: right-click a tab to pin it, duplicate it or close the others (a pinned tab is never unloaded). Middle-click closes it. A faded icon means the tab is unloaded from memory; click it to load it again."
+
+# ---- Bookmarks page
+bookmarks = "Bookmarks"
+no_bookmarks_yet_open_page = "No bookmarks yet. Open a page, then click ☆ or press Ctrl+D."
+folder_empty_bookmarks_bar = "Folder (empty = bookmarks bar)"
+
+# ---- Extensions page
+open_extensions_folder = "Open the extensions folder"
+reload = "Reload"
+paste_address_extension_from_chrome = "Paste the address of an extension from the Chrome Web Store or Edge Add-ons (or its ID), then click "Install"."
+https_chromewebstore_google_com_detail = "https://chromewebstore.google.com/detail/… or https://microsoftedge.microsoft.com/addons/detail/…"
+installing = "Installing…"
+install = "Install"
+or_put_extension_unpacked_folder = "Or put an extension's unpacked folder (with manifest.json) in the extensions folder, then click "Reload".\nNote: WebView2 does not show extension buttons, so extensions that only work through their button cannot be used."
+
+# ---- History page
+history = "History"
+search_history = "Search history"
+clear_all = "Clear all"
+no_history = "No history"
+
+# ---- Import page
+import_from_another_browser = "Import from another browser"
+detect_again = "Detect again"
+bring_everything_over_from = "Bring everything over from "
+first_close = "First close "
+completely_bbrowser_restarts_by_itself = " completely. bBrowser restarts by itself to finish the import.\nNothing leaves your PC and "
+not_changed_bank_cards_not = " is not changed. Bank cards are not imported."
+bookmarks_speed_dial = "Bookmarks and speed dial"
+saved_passwords = "Saved passwords"
+sessions_stay_signed_sites_cookies = "Sessions: stay signed in to sites (cookies)"
+site_data_tokens_local_storage = "Site data and tokens (local storage, replaces bBrowser's own)"
+open_tabs = "Open tabs"
+form_autofill = "Form autofill"
+import_everything = "Import everything"
+bookmarks_history_from_another_browser = "Bookmarks and history from another browser"
+reads_browser_files_directly_with = "Reads the browser's files directly, with nothing to export first.\nTick the profiles to import:"
+no_chrome_edge_brave_or = "No Chrome, Edge, Brave or Firefox profile found."
+import_ticked_profiles = "Import the ticked profiles"
+passwords = "Passwords"
+for_other_browsers_export_your = "For other browsers, export your passwords as CSV from their settings, choose the file here, then restart bBrowser. Delete the CSV afterwards: it holds your passwords in plain text."
+choose_csv_file = "Choose a CSV file…"
+
+# ---- Passwords page
+no_username = "(no username)"
+search_passwords = "Search passwords"
+no_saved_passwords_bbrowser_offers = "No saved passwords. bBrowser offers to save them when you sign in."
+
+# ---- Settings page
+settings = "Settings"
+default_browser = "Default browser"
+bbrowser_your_default_browser = "bBrowser is your default browser"
+make_default_browser = "Make this the default browser"
+links_from_other_apps_open = "Links from other apps open here"
+then_choose_bbrowser_windows_settings = "Then choose bBrowser in Windows Settings to open links from other apps in it"
+make_default = "Make default"
+appearance = "Appearance"
+interface_language = "Language"
+dark_mode = "Dark mode"
+dark_interface_sites_with_dark = "Dark interface; sites with a dark theme use it too"
+memory = "Memory"
+tabs_kept_memory = "Tabs kept in memory"
+including_active_tab_others_unloaded = "Including the active tab; the others are unloaded and load again when you return to them"
+freeze_background_tabs_after_seconds = "Freeze background tabs after (seconds)"
+frozen_tab_stops_working_but = "A frozen tab stops working, but its page stays in memory"
+unload_background_tabs_after_minutes = "Unload background tabs after (minutes)"
+memory_limit_mb = "Memory limit (MB)"
+above_heaviest_tab_unloaded_first = "Above it, the heaviest tab is unloaded first"
+browsing = "Browsing"
+show_bookmarks_bar = "Show the bookmarks bar"
+restore_tabs_startup = "Restore tabs at startup"
+block_ads_trackers = "Block ads and trackers"
+top_built_list_add_one = "On top of the built-in list, add one domain per line to blocklist.txt; applies after a restart"
+edit_list = "Edit the list"
+search_address = "Search address"
+replaced_by_search_text_press = "{} is replaced by the search text; press Enter to save"
+mcp_service_control_by_ai = "MCP service (control by an AI)"
+turn_mcp_service = "Turn on the MCP service"
+ai_such_as_claude_connects = "An AI such as Claude connects with the address below. It changes at every start and is also written to mcp-url.txt"
+lets_ai_control_browser_starts = "Lets an AI control this browser. Starts at the next launch."
+lets_ai_control_browser_applies = "Lets an AI control this browser; applies after a restart"
+copy_address = "Copy the address"
+mcp_address_port = "MCP address and port"
+n_127_0_0_1_pc = "127.0.0.1 = this PC only; 0.0.0.0 = other PCs too. Port 0 = automatic. Press Enter to save; applies after a restart"
+warning_other_pcs_can_connect = "Warning: other PCs can connect. Anyone with the address can control this browser, including sites you are signed in to. Port 0 = automatic; applies after a restart"
+system = "System"
+turn_off_gpu = "Turn off the GPU"
+only_useful_without_graphics_card = "Only useful without a graphics card; applies after a restart"
+position_developer_tools = "Position of the developer tools"
+can_also_be_changed_with = "Can also be changed with the buttons above the tools"
+left = "Left"
+bottom = "Bottom"
+right = "Right"
+updates = "Updates"
+automatic_updates = "Automatic updates"
+looks_for_new_version_github = "Looks for a new version on GitHub at startup and installs it at the next restart"
+current_version = "Current version"
+checking = "Checking…"
+check_for_updates = "Check for updates"
+data = "Data"
+see_usernames_passwords_saved_by = "See the usernames and passwords saved by bBrowser"
+view = "View…"
+opera_gx_bookmarks_history_passwords = "Opera GX: bookmarks, history, passwords, sessions, tabs. Chrome, Edge, Brave, Firefox: bookmarks and history"
+import = "Import…"
+bookmarks_history_cookies_passwords_stored = "\nBookmarks, history, cookies and passwords are stored here"
+open_folder = "Open the folder"
+log_detail = "Log detail"
+normal_startup_tabs_errors_log = "Normal: startup, tabs, errors. The log is in bbrowser.log"
+detailed_adds_every_action_page = "Detailed: adds every action, page errors and blocked requests. Set it back to Normal afterwards"
+full_every_event_including_typed = "Full: every event, including typed addresses (except in private tabs). The file grows fast; set it back to Normal afterwards"
+normal = "Normal"
+detailed = "Detailed"
+full = "Full"
+open_log = "Open the log"
+gpl_3_0 = "  GPL-3.0"
+
+# ---- Menus
+new_tab_menu = "New tab\tCtrl+T"
+new_private_tab_menu = "New private tab\tCtrl+Shift+N"
+history_menu = "History\tCtrl+H"
+downloads_menu = "Downloads\tCtrl+J"
+bookmarks_menu = "Bookmarks\tCtrl+Shift+O"
+reopen_closed_tab_menu = "Reopen closed tab\tCtrl+Shift+T"
+picture_picture_video_menu = "Picture-in-picture video\tAlt+P"
+full_screen_menu = "Full screen\tF11"
+developer_tools_menu = "Developer tools\tF12"
+import_from_opera_gx_or = "Import from Opera GX or another browser…"
+quit = "Quit"
+cut = "Cut"
+copy = "Copy"
+paste = "Paste"
+select_all = "Select all"
+
+# ---- Tab menu
+unload_tab = "Unload tab"
+unload_tab_unsent_text = "Unload tab (unsent text)"
+unload_tab_mb = "Unload tab ({mb} MB)"
+unload_tab_mb_unsent_text = "Unload tab ({mb} MB, unsent text)"
+unpin_tab = "Unpin tab"
+pin_tab = "Pin tab"
+duplicate_tab = "Duplicate tab"
+new_private_tab = "New private tab"
+unmute_tab = "Unmute tab"
+mute_tab = "Mute tab"
+move_left = "Move left"
+move_right = "Move right"
+close_tab = "Close tab"
+close_other_tabs = "Close other tabs"
+close_tabs_right = "Close tabs to the right"
+reopen_closed_tab = "Reopen closed tab"
+
+# ---- Bookmark menus
+open = "Open"
+open_new_tab = "Open in a new tab"
+edit = "Edit…"
+sort_bookmarks_bar_by_name = "Sort the bookmarks bar by name"
+sort_by_name = "Sort "{name}" by name"
+
+# ---- Commands
+cannot_register_bbrowser_as_browser = "Cannot register bBrowser as a browser with Windows"
+private_tab_no_cookies_history = "Private tab: no cookies, history or cache are kept"
+added_bookmarks = "Added to bookmarks"
+removed_from_bookmarks = "Removed from bookmarks"
+tab_cannot_show_downloads_their = "This tab cannot show the downloads; their folder was opened"
+open_web_page_show_downloads = "Open a web page to show the downloads"
+
+# ---- Opening the developer tools
+open_web_page_before_using = "Open a web page before using the developer tools"
+no_devtools_port_found = "No DevTools port found"
+no_page_inspect = "No page to inspect"
+cannot_build_devtools_address = "Cannot build the DevTools address"
+
+# ---- Downloads
+downloaded = "{name} downloaded"
+download_failed = "Download failed: {name}"
+
+# ---- Installing extensions
+cannot_read_extensions = "Cannot read the extensions: {e}"
+no_extension_install_folder_takes = "No extension to install in the folder (it takes a folder with manifest.json)."
+installed_reload_page_use = ""{name}" installed; reload the page to use it."
+could_not_install = "Could not install "{folder}": {e}"
+no_extensions_installed = "No extensions installed."
+downloading = "Downloading {id}…"
+download_failed_reason = "Download failed: {e}"
+downloaded_but_webview2_not_ready = ""{name}" downloaded, but WebView2 is not ready yet: click "Reload" in a moment."
+downloaded_installing = ""{name}" downloaded, installing…"
+
+# ---- Opera GX import
+opera_key_cannot_be_read = "Opera's key cannot be read"
+webview2_key_missing = "WebView2's key is missing"
+passwords_imported = "Passwords: {count} imported"
+already_there = ", {count} already there"
+unreadable = ", {failed} unreadable"
+passwords_failed = "Passwords: failed ({e})"
+site_data_local_storage_databases = "Site data: local storage and {sites} databases copied"
+site_data_failed = "Site data: failed ({e})"
+autofill_entries_added = "Autofill: {n} entries added"
+autofill_failed = "Autofill: failed ({e})"
+still_open_locks_data_close = "{name} is still open and locks its data. Close it completely ({name} menu › Exit, and its icon near the clock), then import again."
+bookmarks_added_history_pages_added = "Bookmarks: {bookmarks} added. History: {history} pages added"
+tabs_reopened_each_loads_only = "Tabs: {count} reopened, each loads only when you click it"
+restarting_bbrowser_finish_import = "Restarting bBrowser to finish the import…"
+cannot_prepare_rest_import = "Cannot prepare the rest of the import: {e}"
+webview2_has_not_created_profile = "WebView2 has not created its profile. Open a web page, then close and restart bBrowser: the import will finish."
+sign_ins_cookies_imported_out = "Sign-ins: {added} cookies imported out of {total}"
+embedded_content_cookies_skipped = ", {count} embedded-content cookies skipped"
+sign_ins_failed = "Sign-ins: failed ({e})"
+import_finished_cookies_active_bbrowser = "Import finished: {stored} cookies active in bBrowser."
+
+# ---- Import from other browsers
+tick_least_one_profile = "Tick at least one profile."
+bookmarks_history_pages_imported = "{n_bm} bookmarks and {n_hist} history pages imported."
+passwords_waiting_restart_bbrowser_finish = "{count} passwords waiting: restart bBrowser to finish the import."
+cannot_read_csv = "Cannot read the CSV: {e}"
+
+# ---- Control by an AI (MCP)
+browser_not_ready_yet = "The browser is not ready yet"
+cannot_reach_browser = "Cannot reach the browser: {e}"
+browser_did_not_answer_time = "The browser did not answer in time"
+tab_not_found = "Tab {id} not found"
+no_tab_open = "No tab is open"
+tab_does_not_show_web = "This tab does not show a web page"
+tab_loading_again_try_again = "The tab is loading again, try again in a moment"
+tab_has_no_web_page = "The tab has no web page"
+address_empty = "The address is empty"
+only_visible_tab_can_be = "Only the visible tab can be captured; switch to it with activate_tab first"
+
+# ---- Pages
+tab_page_stopped_was_loaded = "This tab's page stopped and was loaded again"
+
+# ---- Passwords: messages
+cannot_read_passwords_try_again = "Cannot read the passwords, try again in a moment."
+cannot_decrypt = "(cannot decrypt)"
+password_copied = "Password copied"
+clipboard_unavailable_try_again = "The clipboard is unavailable, try again"
+cannot_decrypt_password = "Cannot decrypt this password"
+
+# ---- Picture-in-picture
+open_page_with_video_use = "Open a page with a video to use picture-in-picture"
+picture_picture_switch_tabs_freely = "Picture-in-picture: switch tabs freely, the video keeps playing"
+no_video_found_page = "No video found on this page"
+picture_picture_could_not_open = "Picture-in-picture could not open for this video"
+
+# ---- Status bar
+tabs_memory = "Tabs: {tabs} (in memory: {live})"
+requests_blocked = " · {blocked} requests blocked"
+memory_mb_mb_processes = "Memory: {mb} MB / {limit} MB ({processes} processes)"
+free_pc_mb = "  Free on this PC: {mb} MB"
+
+# ---- Settings: messages
+cannot_save_settings = "Cannot save the settings"
+settings_saved_gpu_ad_blocking = "Settings saved; GPU, ad blocking and MCP changes apply after a restart"
+settings_saved = "Settings saved"
+
+# ---- Startup
+operation_failed = "The operation failed: {e}"
+cannot_start_microsoft_edge_webview2 = "Cannot start Microsoft Edge WebView2: {e}\nCheck that WebView2 Runtime is installed ({WEBVIEW2_DOWNLOAD}), then start bBrowser again."
+webview2_was_restarted = "WebView2 was restarted"
+
+# ---- Updates
+check_failed = "Check failed: {e}"
+downloading_version = "Downloading {version}…"
+version_downloaded_restart_bbrowser_install = "Version {version} downloaded: restart bBrowser to install it."
+downloaded_restart_install = "{version} downloaded, restart to install it"
+you_have_latest_version = "You have the latest version"
+
+# ---- Creating pages
+cannot_create_page = "Cannot create the page: {e}"
+webview2_environment_closed = "The WebView2 environment is closed"
+
+# ---- General
+extension_id_not_found = "No extension ID found. Paste the address of its page, for example https://chromewebstore.google.com/detail/name/id or https://microsoftedge.microsoft.com/addons/detail/name/id."
+extensions_unavailable_webview2_not_ready = "Extensions unavailable: WebView2 is not ready yet, or its version is too old. Try again in a moment."
+
+# ---- Ad blocker
+one_domain_block_per_line = "# One domain to block per line, for example:\n# ads.example.com\n# The hosts format works too: 0.0.0.0 ads.example.com\n"
+
+# ---- Configuration file
+invalid_config_toml_default_values = "Invalid config.toml, default values used: {e}"
+
+# ---- Extension files
+edge_add_ons = "Edge Add-ons"
+downloaded_file_too_small_be = "The downloaded file is too small to be an extension"
+downloaded_file_not_chrome_extension = "The downloaded file is not a Chrome extension (.crx)"
+unsupported_crx_version = "Unsupported .crx version: {other}"
+incomplete_extension_file = "Incomplete extension file"
+cannot_read_extension = "Cannot read the extension: {e}"
+cannot_create_folder = "Cannot create the folder: {e}"
+cannot_unpack = "Cannot unpack: {e}"
+cannot_read = "Cannot read {file}: {e}"
+cannot_write = "Cannot write {file}: {e}"
+extension_has_no_manifest_json = "The extension has no manifest.json"
+store_redirects_unsafe_address = "The store redirects to an unsafe address: {target}"
+
+# ---- src/devtools.rs
+did_not_return_expected_list = "{path} did not return the expected list: {body}"
+cannot_connect = "Cannot connect: {e}"
+request_failed = "The request failed: {e}"
+cannot_read_response = "Cannot read the response: {e}"
+
+# ---- Import: Chromium browsers
+cannot_read_bookmarks = "Cannot read the bookmarks: {e}"
+invalid_bookmarks_format = "Invalid bookmarks format: {e}"
+mobile_bookmarks = "Mobile bookmarks"
+speed_dial = "Speed dial"
+unsorted = "Unsorted"
+cannot_read_history = "Cannot read the history: {e}"
+
+# ---- Import: CSV file
+csv_file_empty = "The CSV file is empty"
+no_url_column_found = "No url column found"
+no_username_column_found = "No username column found"
+no_password_column_found = "No password column found"
+
+# ---- Import: Firefox
+bookmarks_menu_2 = "Bookmarks menu"
+
+# ---- Import: password database
+webview2_password_database_does_not = "WebView2's password database does not exist yet: use the browser once, then restart it to finish the import."
+unexpected_format_webview2_password_database = "Unexpected format of the WebView2 password database: password import skipped."
+cannot_read_passwords = "Cannot read the passwords: {e}"
+cannot_read_database_structure = "Cannot read the database structure: {e}"
+no_logins_table_found = "No logins table found"
+cannot_read_existing_passwords = "Cannot read the existing passwords: {e}"
+cannot_write_password = "Cannot write a password: {e}"
+
+# ---- Import: files
+file_not_found = "File not found: {file}"
+cannot_read_close_that_browser = "Cannot read {file} (close that browser first): {e}"
+cannot_open = "Cannot open {file}: {e}"
+
+# ---- Import: Opera files
+cannot_read_cookies = "Cannot read the cookies: {e}"
+cannot_copy = "Cannot copy {file}: {e}"
+webview2_autofill_database_does_not = "WebView2's autofill database does not exist yet."
+cannot_import_autofill_data = "Cannot import the autofill data: {e}"
+
+# ---- Network
+invalid_address = "Invalid address: {url}"
+unsupported_protocol = "Unsupported protocol: {other}"
+address_without_host_name = "Address without a host name: {url}"
+cannot_open_winhttp_session = "Cannot open a WinHTTP session"
+cannot_connect_to = "Cannot connect to {host}"
+cannot_create_http_request = "Cannot create the HTTP request"
+cannot_set_up_http_request = "Cannot set up the HTTP request: {e}"
+sending_failed = "Sending failed: {e}"
+no_response = "No response: {e}"
+cannot_read_status_code = "Cannot read the status code: {e}"
+server_answered_http = "The server answered HTTP {status}"
+reading_failed = "Reading failed: {e}"
+content_over_byte_limit = "Content over the {max_bytes} byte limit"
+server_answered_http_without_redirect = "The server answered HTTP {status}, without a redirect"
+cannot_read_redirect = "Cannot read the redirect: {e}"
+
+# ---- Windows
+lightweight_memory_saving_browser = "Lightweight, memory-saving browser"
+csv_files = "CSV files (*.csv)"
+all_files = "All files (*.*)"
+
+# ---- History and bookmarks
+search = "Search "{text}""
+just_now = "Just now"
+min_ago = "{minutes} min ago"
+h_ago = "{hours} h ago"
+d_ago = "{days} d ago"
+
+# ---- Update files
+incomplete_download_deleted = "Incomplete download, deleted"
+cannot_move_old_version = "Cannot move the old version: {e}"
+cannot_install_new_version = "Cannot install the new version: {e}"
+downloaded_file_not_windows_program = "The downloaded file is not a Windows program"
+cannot_create_update_folder = "Cannot create the update folder: {e}"
+cannot_write_update = "Cannot write the update: {e}"
+
+# ---- Search
+search_with_or_enter_address = "Search {name} or enter an address"
+
+# ---- WebView2 engine
+webview2_returned_no_environment = "WebView2 returned no environment"
+webview2_returned_no_controller = "WebView2 returned no controller"
+webview2_runtime_version_does_not = "This WebView2 Runtime version does not support private mode"
+cannot_create_image_buffer = "Cannot create the image buffer"
+no_extension_returned = "No extension returned"
+extension_not_found = "Extension not found"
+
+# ---- YouTube
+youtube_reverse = "Button to play a playlist backwards"
+youtube_reverse_button = "Play backwards"
+youtube_autoplay_off = "Keep autoplay off"
+youtube_shorts = "Hide Shorts"
+youtube_home = "Hide the videos on the home page"
+youtube_related = "Hide the suggested videos beside the player"
+youtube_comments = "Hide comments"
+youtube_chat = "Hide live chat"
+youtube_endscreen = "Hide the end screen and pause suggestions"
+youtube_cards = "Hide cards in the video"
+youtube_mixes = "Hide mixes"
+youtube_notifications = "Hide notifications"
+youtube_explore = "Hide \"Explore\" in the menu"
+youtube_more = "Hide \"More from YouTube\" in the menu"
+youtube_search_extras = "Hide suggestions in search results"
+youtube_shop = "Hide the shop, tickets and donations"

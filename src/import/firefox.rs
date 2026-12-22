@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::i18n::tr;
 use super::{copy_db, open_db, BrowserKind, ImportData, ImportedBookmark, ImportedVisit, Profile, Selection};
 
 /// Lists Firefox profiles from `profiles.ini`.
@@ -80,7 +81,7 @@ pub fn read(profile: &Profile, what: Selection, scratch: &Path) -> ImportData {
 }
 
 fn read_bookmarks(conn: &rusqlite::Connection) -> Result<Vec<ImportedBookmark>, String> {
-    let err = |e: rusqlite::Error| format!("Lecture des favoris impossible : {e}");
+    let err = |e: rusqlite::Error| tr!("cannot_read_bookmarks", e = e);
     // moz_bookmarks.type 2 = folder: id → (parent, title, guid), to spell out full folder paths.
     let mut stmt = conn.prepare("SELECT id, parent, title, guid FROM moz_bookmarks WHERE type = 2").map_err(err)?;
     let folders: HashMap<i64, (i64, String, String)> = stmt
@@ -118,7 +119,7 @@ fn folder_path(folders: &HashMap<i64, (i64, String, String)>, mut id: i64) -> St
         match guid.as_str() {
             "toolbar_____" | "root________" => break,
             "menu________" => {
-                names.push("Menu des favoris".to_string());
+                names.push(tr!("bookmarks_menu_2").to_string());
                 break;
             }
             "unfiled_____" => {
@@ -126,7 +127,7 @@ fn folder_path(folders: &HashMap<i64, (i64, String, String)>, mut id: i64) -> St
                 break;
             }
             "mobile______" => {
-                names.push("Favoris mobiles".to_string());
+                names.push(tr!("mobile_bookmarks").to_string());
                 break;
             }
             _ => names.push(title.replace('/', "／")),
@@ -143,7 +144,7 @@ fn read_history(conn: &rusqlite::Connection) -> Result<Vec<ImportedVisit>, Strin
             "SELECT url, title, visit_count, last_visit_date FROM moz_places \
              WHERE url LIKE 'http%' AND visit_count > 0 ORDER BY last_visit_date DESC LIMIT 20000",
         )
-        .map_err(|e| format!("Lecture de l'historique impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_history", e = e))?;
     let rows = stmt
         .query_map([], |row| {
             let url: String = row.get(0)?;
@@ -158,7 +159,7 @@ fn read_history(conn: &rusqlite::Connection) -> Result<Vec<ImportedVisit>, Strin
                 last_visit: micros.map(|m| (m / 1_000_000).max(0) as u64).unwrap_or(0),
             })
         })
-        .map_err(|e| format!("Lecture de l'historique impossible : {e}"))?;
+        .map_err(|e| tr!("cannot_read_history", e = e))?;
     Ok(rows.filter_map(Result::ok).collect())
 }
 

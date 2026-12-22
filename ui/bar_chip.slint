@@ -1,0 +1,94 @@
+// One bookmark or folder on the bookmarks bar.
+
+import { Icons } from "icons.slint";
+import { Theme } from "theme.slint";
+
+// A bookmarks-bar chip: the site icon (a folder for folders) and the name, when it has one.
+export component BarChip inherits Rectangle {
+    in property <string> title;
+    in property <image> favicon;
+    in property <bool> folder;
+    in property <bool> named: true;
+    // This chip is being dragged to a new place on the bar.
+    in property <bool> dragging;
+    callback clicked;
+    callback middle-clicked;
+    callback right-clicked;
+    // The left button went down / moved / came up, with the pointer's x in window coordinates;
+    // released(false) when the press was lost. As TabItem's, for dragging the chip along the bar.
+    callback pressed(length);
+    callback dragged(length);
+    callback released(bool);
+    // Ctrl as of the left press: TouchArea emits `clicked` before the release's pointer event.
+    property <bool> ctrl-press;
+
+    border-radius: 14px;
+    background: root.dragging ? Theme.hover : touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : transparent;
+    opacity: root.dragging ? 0.5 : 1;
+    max-width: 180px;
+
+    touch := TouchArea {
+        mouse-cursor: root.dragging ? MouseCursor.grabbing : MouseCursor.default;
+        moved => {
+            if (self.pressed) {
+                root.dragged(self.absolute-position.x + self.mouse-x);
+            }
+        }
+        clicked => {
+            // A folder still opens its menu; there is no tab to open it in.
+            if (root.ctrl-press && !root.folder) {
+                root.middle-clicked();
+            } else {
+                root.clicked();
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.ctrl-press = e.modifiers.control;
+                root.pressed(self.absolute-position.x + self.mouse-x);
+            } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) {
+                root.released(true);
+            } else if (e.kind == PointerEventKind.cancel) {
+                root.released(false);
+            } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) {
+                root.middle-clicked();
+            } else if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
+                root.right-clicked();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+
+        VerticalLayout {
+            alignment: center;
+            if root.favicon.width > 0: Image {
+                source: root.favicon;
+                width: 16px;
+                height: 16px;
+                image-fit: contain;
+            }
+            if root.favicon.width == 0: Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.folder ? Icons.folder : Icons.globe;
+                stroke: Theme.icon;
+                stroke-width: 1.4px;
+                stroke-line-cap: round;
+            }
+        }
+
+        if root.named: Text {
+            text: root.title;
+            vertical-alignment: center;
+            overflow: elide;
+            font-size: 12px;
+            color: Theme.text;
+        }
+    }
+}

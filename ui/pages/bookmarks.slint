@@ -1,0 +1,131 @@
+// The bookmarks page.
+
+import { T } from "text.slint";
+import { LineEdit, ListView } from "std-widgets.slint";
+import { Card, EmptyText, PageColumn, PageHeader, PillButton } from "../controls.slint";
+import { Icons } from "../icons.slint";
+import { LinkRow } from "../link_row.slint";
+import { Theme } from "../theme.slint";
+import { LinkData } from "../types.slint";
+
+export component BookmarksPage inherits Rectangle {
+    in property <[LinkData]> bookmark-items;
+    in-out property <int> editing-bookmark;
+    callback open-url(string);
+    callback open-url-new-tab(string);
+    callback remove-bookmark(int);
+    callback save-bookmark(int, string, string, string);
+
+    Rectangle {
+        background: Theme.page;
+        PageColumn {
+            PageHeader {
+                title: T.bookmarks;
+            }
+
+            Card {
+                vertical-stretch: 1;
+                if root.bookmark-items.length == 0: EmptyText {
+                    y: 32px;
+                    width: parent.width;
+                    text: T.no-bookmarks-yet-open-page;
+                }
+                ListView {
+                    y: 8px;
+                    width: parent.width;
+                    height: parent.height - 16px;
+                    for b[i] in root.bookmark-items: Rectangle {
+                        height: 48px;
+
+                        if i != root.editing-bookmark: LinkRow {
+                            width: parent.width;
+                            height: parent.height;
+                            title: b.title;
+                            url: b.url;
+                            detail: b.detail;
+                            favicon: b.favicon;
+                            icon: Icons.bookmarks;
+                            editable: true;
+                            removable: true;
+                            clicked => {
+                                root.open-url(b.url);
+                            }
+                            middle-clicked => {
+                                root.open-url-new-tab(b.url);
+                            }
+                            edit => {
+                                root.editing-bookmark = i;
+                            }
+                            remove => {
+                                root.remove-bookmark(i);
+                            }
+                        }
+
+                        if i == root.editing-bookmark: HorizontalLayout {
+                            width: parent.width;
+                            height: parent.height;
+                            spacing: 8px;
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+
+                            title-edit := LineEdit {
+                                horizontal-stretch: 2;
+                                placeholder-text: T.name;
+                                text: b.title == b.url ? "" : b.title;
+                                accepted => {
+                                    root.save-bookmark(i, self.text, url-edit.text, folder-edit.text);
+                                    root.editing-bookmark = -1;
+                                }
+                            }
+
+                            url-edit := LineEdit {
+                                horizontal-stretch: 3;
+                                placeholder-text: T.address;
+                                text: b.url;
+                                accepted => {
+                                    root.save-bookmark(i, title-edit.text, self.text, folder-edit.text);
+                                    root.editing-bookmark = -1;
+                                }
+                            }
+
+                            // Typing a new name makes a new folder; "/" nests one.
+                            folder-edit := LineEdit {
+                                horizontal-stretch: 2;
+                                placeholder-text: T.folder-empty-bookmarks-bar;
+                                text: b.detail;
+                                accepted => {
+                                    root.save-bookmark(i, title-edit.text, url-edit.text, self.text);
+                                    root.editing-bookmark = -1;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                PillButton {
+                                    text: T.save;
+                                    primary: true;
+                                    clicked => {
+                                        root.save-bookmark(i, title-edit.text, url-edit.text, folder-edit.text);
+                                        root.editing-bookmark = -1;
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                PillButton {
+                                    text: T.cancel;
+                                    clicked => {
+                                        root.editing-bookmark = -1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

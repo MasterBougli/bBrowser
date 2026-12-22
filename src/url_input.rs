@@ -1,5 +1,7 @@
 //! Turns what the user typed into the address bar into a URL to load.
 
+use crate::i18n::tr;
+
 /// Returns the URL to navigate to, or `None` for empty input.
 pub fn to_url(input: &str, search_url: &str) -> Option<String> {
     let text = input.trim();
@@ -127,8 +129,8 @@ pub fn search_hint(search_url: &str) -> String {
     // The engine is the label before the public suffix: www.google.com.tw → google.
     let name = ENGINES.iter().find(|(label, _)| host.split('.').any(|part| part == *label)).map(|e| e.1);
     match name {
-        Some(name) => format!("Rechercher sur {name} ou saisir une adresse"),
-        None => "Rechercher ou saisir une adresse".into(),
+        Some(name) => tr!("search_with_or_enter_address", name = name),
+        None => tr!("search_or_enter_address").into(),
     }
 }
 
