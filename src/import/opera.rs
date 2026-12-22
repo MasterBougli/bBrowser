@@ -397,7 +397,7 @@ fn parse_navigation(data: &[u8]) -> Option<(i32, i32, String, String)> {
     let title = i32_at(data, title_at)
         .and_then(|n| usize::try_from(n).ok()?.checked_mul(2))
         .and_then(|n| data.get(title_at + 4..(title_at + 4).checked_add(n)?))
-        .map(|b| b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<u16>>())
+        .map(|b| b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<u16>>())
         .map(|units| String::from_utf16_lossy(&units))
         .unwrap_or_default();
     Some((tab, index, url, title))

@@ -3,8 +3,11 @@
 
 use super::*;
 
+/// A switch: its name in `set_switch`, its label, and whether it is on.
+type Switch = (String, &'static str, bool);
+
 impl App {
-    fn switch_groups(&self) -> Vec<(&'static str, Vec<(String, &'static str, bool)>)> {
+    fn switch_groups(&self) -> Vec<(&'static str, Vec<Switch>)> {
         let youtube = self.cfg.youtube.switches().into_iter();
         vec![
             (

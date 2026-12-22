@@ -69,9 +69,12 @@ use mcp_calls::*;
 
 const WEBVIEW2_DOWNLOAD: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
 
+/// A page, its URL and its tab title.
+type InternalPage = (Page, &'static str, fn() -> &'static str);
+
 /// Internal pages are tabs whose URL names the page, so they open, switch and close like any other
-/// tab (Chrome's chrome:// pages): page, URL, tab title.
-const INTERNAL_PAGES: [(Page, &str, fn() -> &'static str); 6] = [
+/// tab (Chrome's chrome:// pages).
+const INTERNAL_PAGES: [InternalPage; 6] = [
     (Page::Bookmarks, "bbrowser://bookmarks", || tr!("bookmarks")),
     (Page::History, "bbrowser://history", || tr!("history")),
     (Page::Extensions, "bbrowser://extensions", || "Extensions"),
