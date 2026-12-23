@@ -87,7 +87,7 @@ impl App {
                 }
                 view.set_dark(self.cfg.dark_mode);
                 let core = view.core.clone();
-                view.add_startup_script(&self.cfg.youtube.startup_script(self.cfg.adblock), move || match new_window {
+                view.add_startup_script(&self.cfg.youtube.startup_script(self.cfg.adblock, self.cfg.save_memory), move || match new_window {
                     // The page's window.open() gets this WebView, so window.opener keeps working.
                     Some(req) => unsafe {
                         let _ = req.args.SetNewWindow(&core);

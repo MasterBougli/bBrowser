@@ -37,7 +37,7 @@ hide = ["shorts", "cards", "chat", "endscreen", "mixes", "explore", "more_youtub
 
 ### Vérifié en vrai
 
-- **Mémoire** : la même vidéo YouTube en 1080p60 prend environ 520 Mo, contre 800 au départ.
+- **Mémoire** : la même vidéo YouTube en 1080p60 prend environ 510 Mo, contre 800 au départ.
 - **Anti-pub** : sur une vidéo YouTube, 0 emplacement de pub contre 10 sans lui. jeuxvideo.com se charge, sans cadre de pub visible (vérifié jusqu'à sa fenêtre des cookies).
 - **PiP** : image, sous-titres, barre avec retour et fermeture. La lecture continue quand on change d'onglet, y compris après le délai de gel.
 - **Unhook et playlist à l'envers** : vérifiés sur YouTube.
@@ -58,7 +58,7 @@ Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 - **Vraie mise à jour** : une copie 0.1.0 a trouvé la 0.2.0 sur GitHub et l'a installée, avec la bonne empreinte.
 - **Notifications Windows** : vues en vrai.
 
-Versions publiées : **0.2.0**, **0.2.1**, puis **0.2.2**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, puis **0.2.3**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
@@ -122,13 +122,19 @@ Sur le second PC (Quadro RTX 6000), les totaux sont plus hauts ; seuls les écar
 | `--enable-low-end-device-mode` | environ 13 Mo de moins | pas gardé, effets sur la qualité inconnus |
 | `--num-raster-threads=1` | rien de plus | |
 | `NetworkServiceInProcess2` : le réseau dans le processus principal du moteur | environ 15 Mo de moins | gardé, dans `save_memory`. Ce processus n'était pas isolé, mais s'il plante, tout le moteur redémarre |
+| Sans `D3D12VideoEncodeAccelerator` : YouTube demande ce que la carte sait encoder, et le moteur chargeait Direct3D 12 pour répondre | environ 30 Mo de moins | gardé, dans `save_memory`. L'encodage par la carte reste possible par Media Foundation, vérifié |
+| Cadre invisible `accounts.google.com/ServiceLogin` retiré 10 secondes après sa réponse (`assets/youtube/signin.js`) | environ 18 Mo de moins, un processus entier | gardé, avec `save_memory`. Seulement quand on n'est pas connecté : le cadre des pages connectées a une autre adresse et reste |
+| `--disable-direct-composition` | environ 35 Mo de moins | pas gardé : un quart des images perdues, quatre fois plus de processeur |
+| Redémarrer le processus graphique pendant la lecture | 85 Mo de moins | pas gardé : 60 Mo reviennent dès qu'on fait défiler la page, c'est le pilote NVIDIA qui prépare le dessin |
 | `--in-process-gpu` | environ 85 Mo de moins | pas gardé : un quart des images perdues, quatre fois plus de processeur |
-| `--disable-gpu-rasterization` | environ 13 Mo de moins | pas gardé, risque de défilement moins fluide, pas vérifié |
-| Sans `AudioServiceOutOfProcess`, `SpareRendererForSitePerProcess`, `MemoryCacheStrongReference` ou `PartitionAllocLargeThreadCacheSize` ; `--disable-breakpad` ; `--no-maglev` ; `--gpu-rasterization-msaa-sample-count=0` ; lumière d'ambiance de YouTube masquée | rien de net | |
+| `--disable-gpu-rasterization` | environ 13 à 25 Mo de moins | pas gardé, risque de défilement moins fluide, pas vérifié |
+| Sans `AudioServiceOutOfProcess`, `SpareRendererForSitePerProcess`, `MemoryCacheStrongReference` ou `PartitionAllocLargeThreadCacheSize` ; `--disable-breakpad` ; `--no-maglev` ; `--gpu-rasterization-msaa-sample-count=0` ; lumière d'ambiance de YouTube masquée ; `--mse-video-buffer-size-limit-mb` ; sans `StorageServiceOutOfProcess` ; `--no-sparkplug --max-lazy --single-threaded-gc` ; sans cache des shaders ; ménage demandé à la page (ramasse-miettes, pression mémoire) | rien de net | |
 
 Un même réglage varie de 10 à 20 Mo d'un essai à l'autre : comparer plusieurs copies lancées ensemble, sur au moins deux tours.
 
-YouTube seul occupe la plus grande partie de ce qui reste.
+Comparaison finale, deux copies de chaque version ensemble, six essais : 506 Mo en moyenne (499 à 510), contre 544 pour la 0.2.2 (531 à 587).
+
+Ce qui reste : la page YouTube (environ 225 Mo, dont 60 à 80 de JavaScript, 27 de scripts et 28 de vidéo en avance) et le processus graphique (environ 200 Mo, contre 82 sur une page simple).
 
 ## Essayer et mesurer
 

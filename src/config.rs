@@ -172,6 +172,9 @@ impl Config {
             js_flags.push("--optimize-for-size");
             // The engine's newer way of drawing pages: about 27 MB less without it, on the same video.
             disabled.push("SkiaGraphite");
+            // Sites that ask what the card can encode, YouTube among them, make the engine load Direct3D 12
+            // for it: 30 MB less without. Calls still use the card, through Media Foundation.
+            disabled.push("D3D12VideoEncodeAccelerator");
             // The network in the engine's main process rather than one of its own: 15 MB less. The
             // engine does not sandbox that process, so nothing is lost there.
             enabled.push("NetworkServiceInProcess2");
@@ -266,7 +269,7 @@ mod tests {
         // The engine only reads the last switch of a name.
         let extra_browser_args = "--disable-features=Mine --enable-features=Other --js-flags=--trace".into();
         let args = Config { extra_browser_args, ..Config::default() }.browser_args();
-        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,SkiaGraphite,Mine"));
+        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,SkiaGraphite,D3D12VideoEncodeAccelerator,Mine"));
         assert!(args.contains("--enable-features=NetworkServiceInProcess2,Other"));
         assert!(args.contains("--disable-renderer-backgrounding"));
         assert!(args.contains("--js-flags=\"--optimize-for-size --trace\""));

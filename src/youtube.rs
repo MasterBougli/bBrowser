@@ -120,7 +120,7 @@ impl YouTube {
     }
 
     /// The script every document starts with.
-    pub fn startup_script(&self, block_ads: bool) -> String {
+    pub fn startup_script(&self, block_ads: bool, save_memory: bool) -> String {
         let mut script = String::from("(options => {\n");
         script += include_str!("../assets/youtube/start.js");
         if self.hardware_video {
@@ -128,6 +128,9 @@ impl YouTube {
         }
         if block_ads {
             script += include_str!("../assets/youtube/ads.js");
+        }
+        if save_memory {
+            script += include_str!("../assets/youtube/signin.js");
         }
         script += include_str!("../assets/youtube/hide.js");
         if self.reverse_playlists {
@@ -155,7 +158,7 @@ mod tests {
         yt.set(AUTOPLAY, true);
         assert_eq!(yt.hide, ["shorts"]);
         assert!(yt.switches().iter().any(|s| s.0 == "shorts" && s.2));
-        assert!(yt.startup_script(true).contains("ytd-reel-shelf-renderer"));
+        assert!(yt.startup_script(true, true).contains("ytd-reel-shelf-renderer"));
         yt.set("shorts", false);
         assert!(yt.hide.is_empty());
         assert!(!yt.update_script().contains("ytd-reel-shelf-renderer"));
@@ -164,9 +167,11 @@ mod tests {
     #[test]
     fn only_what_is_on_is_in_the_script() {
         let mut yt = YouTube::default();
-        assert!(yt.startup_script(true).contains("adPlacements"));
-        assert!(!yt.startup_script(false).contains("adPlacements"));
+        assert!(yt.startup_script(true, false).contains("adPlacements"));
+        assert!(!yt.startup_script(false, true).contains("adPlacements"));
+        assert!(yt.startup_script(false, true).contains("ServiceLogin"));
+        assert!(!yt.startup_script(true, false).contains("ServiceLogin"));
         yt.set(REVERSE, false);
-        assert!(!yt.startup_script(false).contains("reversePlaylist"));
+        assert!(!yt.startup_script(false, true).contains("reversePlaylist"));
     }
 }
