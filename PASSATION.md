@@ -76,7 +76,7 @@ Essayé en vrai avec les scripts de `tools/essais/fonctions`, sauf mention contr
 - **Mots de passe fuités** : `src/leaks.rs`, une fois par semaine et sur demande. Seuls les 5 premiers caractères de l'empreinte partent chez Have I Been Pwned.
 - **Mises à jour signées** : voir « Signer une version ».
 
-### Ajouté après la 0.3.0 : Anime-Sama
+### Publié dans la 0.3.1 : Anime-Sama
 
 `src/anime_sama.rs` (lecture du site, tri), `src/app/anime_sama.rs` (quand et comment prévenir), essai : `tools/essais/fonctions/anime.mjs` (`VRAI=1` pour le vrai site).
 
@@ -85,7 +85,7 @@ Essayé en vrai avec les scripts de `tools/essais/fonctions`, sauf mention contr
 - **On prévient** pour un animé commencé ou marqué vu, dans la langue regardée, si l'épisode n'est pas déjà vu ; et pour l'épisode 1 de la saison 1 d'un animé inconnu, dans une langue que l'utilisateur regarde. La langue vient de l'adresse, pas du drapeau de la carte, parfois différent.
 - **Adresses** : quand le site ne répond plus, la liste officielle est relue sur `anime-sama.pw`. Cette page cite aussi les faux sites : seuls son bouton et sa liste de domaines comptent. Une adresse officielle disparue (`.fr`, `.eu`) mène à la même page sur l'adresse en service. Les autres redirigent seules, et c'est le site qui transfère le profil.
 
-### Ajouté après la 0.3.0 : PiP des lecteurs venus d'un autre site
+### Publié dans la 0.3.1 : PiP des lecteurs venus d'un autre site
 
 Vidmoly, VOE et les autres lecteurs d'Anime-Sama sont la page d'un autre site dans un cadre : on ne peut ni y lire la vidéo, ni déplacer le cadre sans tout recharger. `liftFrame` (`assets/pip/toggle.js`) étale donc le cadre sur toute la page (`popover`, qui passe au-dessus de tout sans recharger), puis bBrowser met la page elle-même dans la petite fenêtre (`lend_page` dans `src/app/pip.rs`). L'onglet affiche un message pendant ce temps. `assets/pip/frame_back.js` remet la page exactement comme avant.
 
@@ -103,7 +103,7 @@ But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La 
 
 Limite connue : quand bBrowser ne peut pas remplacer son programme (dossier protégé), il renvoie vers la page de téléchargement sans avoir contrôlé la signature.
 
-Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, puis **0.3.0** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.1`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, puis **0.3.1** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.2`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
