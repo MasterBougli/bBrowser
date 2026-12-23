@@ -1,0 +1,16 @@
+// Sélecteur sur YouTube : Échap, choix, molette, rechargement ; puis en privé rien n'est gardé.
+import fs from 'node:fs'; import { start, wait, until, ok, hand, failures, client, R, S, ICI, keys } from './banc.mjs';
+const b = await start({ dir: process.argv[2] ?? 'm0', port: 9465, keep: true, args: ' --mute-audio', urls: ['https://www.youtube.com/watch?v=aqz-KE-bpKQ'], cfg: "language = 'fr'\n" });
+try { fs.rmSync(`${b.data}/sites.json`); } catch {} const m = hand(b), p = await b.page('youtube.com/watch');
+const pick = async () => { for (let i = 0; i < 3; i++) { m.click(140, 63); if (m.menu('Masquer un').startsWith('choisi')) break; } await wait(700); };
+const Q = '#owner'; await until(() => p.ev(`document.querySelector('${Q}')?.getBoundingClientRect().height > 20`)); await wait(1500);
+const at = JSON.parse(await p.ev(`JSON.stringify((r=>[Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)])((document.querySelector('${Q}').scrollIntoView({block:'center'}),document.querySelector('${Q}')).getBoundingClientRect()))`)); console.log('point', at);
+const mouse = (type, more = {}) => p('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], ...more }); const tap = async () => { await mouse('mousePressed', { button: 'left', clickCount: 1 }); await mouse('mouseReleased', { button: 'left', clickCount: 1 }); await wait(600); };
+const url = await p.ev('location.href');
+await pick(); await mouse('mouseMoved'); await p('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await wait(400); ok('Échap abandonne', !fs.existsSync(`${b.data}/sites.json`));
+await pick(); await mouse('mouseMoved', { x: at[0] - 3 }); await mouse('mouseMoved'); await wait(200); fs.writeFileSync(`${S}/e7.png`, Buffer.from((await p('Page.captureScreenshot')).result.data, 'base64')); await tap();
+const sel = JSON.parse(fs.readFileSync(`${b.data}/sites.json`, 'utf8')); const css = Object.values(sel)[0].hidden[0]; console.log(css); const shown = () => p.ev(`[...document.querySelectorAll(${JSON.stringify(css)})].filter(e=>getComputedStyle(e).display!=='none').length+' sur '+document.querySelectorAll(${JSON.stringify(css)}).length`);
+ok('masqué, sans ouvrir de lien', /^0 sur [1-9]/.test(await shown()) && await p.ev('location.href') === url, await shown());
+const ce = 1000; const t0 = Date.now(); await p('Page.reload'); await wait(ce); await until(async () => /sur [1-9]/.test(await shown()), 25000, ce); console.log('attente', Date.now() - t0); ok('masqué après rechargement', /^0 sur [1-9]/.test(await shown()), await shown());
+console.log(await p.ev(`JSON.stringify({u:location.href,r:document.readyState,ids:document.querySelectorAll('#upload-info').length,owner:document.querySelectorAll('#owner').length,vis:document.visibilityState,feuilles:document.adoptedStyleSheets.length,tag:[...document.querySelectorAll('#upload-info')].map(e=>e.parentElement.localName+'>'+e.localName+':'+[...e.parentElement.children].indexOf(e)+getComputedStyle(e).display)})`)); fs.writeFileSync(`${S}/e7b.png`, Buffer.from((await p('Page.captureScreenshot')).result.data, 'base64'));
+console.log(b.log().split('\n').filter(l => /panick/.test(l)).join('\n'), 'échecs', failures()); fs.rmSync(`${b.data}/sites.json`); b.stop(); process.exit(failures() ? 1 : 0);

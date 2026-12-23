@@ -15,8 +15,8 @@ pub(super) struct FullPip {
 
 const CLOSE: &str = "window.documentPictureInPicture?.window?.close()";
 
-fn toggle_script(full: bool) -> String {
-    let options = serde_json::json!({ "full": full, "back": tr!("pip_back"), "close": tr!("pip_close") });
+fn toggle_script(full: bool, lower_quality: bool) -> String {
+    let options = serde_json::json!({ "full": full, "lowerQuality": lower_quality, "back": tr!("pip_back"), "close": tr!("pip_close") });
     format!("(async options => {{\n{}\n}})({options})", include_str!("../../assets/pip/toggle.js"))
 }
 
@@ -38,7 +38,7 @@ impl App {
         };
         let id = tab.id;
         self.pip_asked = full.then_some(id);
-        view.evaluate_as_user(&toggle_script(full), move |result| post(Event::Pip { tab: id, result }));
+        view.evaluate_as_user(&toggle_script(full, self.cfg.pip_lower_quality), move |result| post(Event::Pip { tab: id, result }));
     }
 
     pub(super) fn on_pip(&mut self, id: TabId, result: String) {

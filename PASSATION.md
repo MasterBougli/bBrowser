@@ -1,6 +1,6 @@
 # Passation de bBrowser
 
-Ce fichier s'adresse à Claude, sur un PC où la conversation d'origine n'existe pas. Il date du 22 décembre 2026. Il dit ce que l'utilisateur veut, où en est le projet, ce qui a été mesuré et ce qui reste à faire.
+Ce fichier s'adresse à Claude, sur un PC où la conversation d'origine n'existe pas. Il date du 23 décembre 2026. Il dit ce que l'utilisateur veut, où en est le projet, ce qui a été mesuré et ce qui reste à faire.
 
 Le dépôt est **public** : ne jamais y mettre `app/`, un profil de navigateur, un mot de passe, un cookie, une adresse e-mail ou un historique.
 
@@ -24,6 +24,7 @@ Ses demandes, avec les décisions prises :
 | Choisir GPU ou processeur pour décoder les vidéos | Fait, la carte graphique par défaut |
 | Mises à jour automatiques, ou une notification si c'est impossible | Fait, activé par défaut |
 | Le PiP ne doit pas se couper quand la fenêtre est réduite | Corrigé |
+| Douze idées de sécurité, de mémoire et de confort | « Tout », sauf la barre de messageries (Discord, WhatsApp, Snapchat) |
 | Maquettes de l'interface par ChatGPT | Le prompt est dans `design/PROMPT-CHATGPT.md`. L'interface sera refaite quand il enverra les maquettes |
 
 Ses réglages Unhook, à remettre dans `config.toml` sur un nouveau PC :
@@ -58,6 +59,33 @@ Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 - **Vraie mise à jour** : une copie 0.1.0 a trouvé la 0.2.0 sur GitHub et l'a installée, avec la bonne empreinte.
 - **Notifications Windows** : vues en vrai.
 
+### Ajouté le 23 décembre 2026, après la 0.2.3
+
+Essayé en vrai avec les scripts de `tools/essais/fonctions`, sauf mention contraire.
+
+- **Déchargement à 5 minutes** au lieu de 15. Un ancien `config.toml` à 15 passe une fois à 5 (`version = 1` le retient) ; 15 choisi ensuite est gardé.
+- **PiP en 720p** : `lowerQuality` dans `assets/pip/toggle.js`. Demander exactement `hd720` change tout de suite ; donner seulement une limite laisse d'abord YouTube jouer tout ce qu'il a chargé, plus d'une minute. YouTube note ce choix pour les vidéos suivantes : sa note est remise comme avant.
+- **HTTPS d'abord** : `src/https_first.rs`, `src/app/https_first.rs`. Sans réponse en https (8 secondes au plus), une page prévient avant d'ouvrir en clair. Les adresses du réseau local ne sont pas concernées.
+- **Liens nettoyés** des paramètres de suivi : `src/clean_links.rs`. Un formulaire envoyé n'est jamais touché.
+- **Autorisations par site**, sécurité renforcée, couleurs et éléments masqués : menu derrière l'icône à gauche de l'adresse, `src/app/site_menu.rs`. Les choix par site sont dans `sites.json`, sauf les autorisations, gardées par WebView2.
+- **Sécurité renforcée** : JavaScript sans compilation sur un site. WebView2 n'a pas de fonction pour cela : `src/engine_prefs.rs` l'écrit dans les préférences du moteur avant son départ, d'où un redémarrage du moteur. Cinq à sept fois plus lent sur ce site, rien ailleurs.
+- **Mode sombre forcé** : `src/app/dark_pages.rs`, désactivé par défaut.
+- **Sélecteur d'élément** : `assets/picker/pick.js`, `src/app/picker.rs`. Molette ou flèches pour agrandir, Échap pour abandonner. Un onglet privé ne garde rien.
+- **Deux pages côte à côte** : `src/app/split_view.rs`, `ui/split_strip.slint`. En plein écran, seule la page active reste ; ce cas n'a pas été essayé en vrai.
+- **Windows Hello** avant de montrer ou copier un mot de passe : `src/hello.rs`, `src/app/hello.rs`, valable 60 secondes. Si Hello n'est pas configuré, rien n'est demandé. Essayé avec une réponse simulée (`BBROWSER_HELLO`, version debug) ; la vraie fenêtre de Windows reste à voir par l'utilisateur.
+- **Mots de passe fuités** : `src/leaks.rs`, une fois par semaine et sur demande. Seuls les 5 premiers caractères de l'empreinte partent chez Have I Been Pwned.
+- **Mises à jour signées** : voir « Signer une version ».
+
+### Signer une version
+
+But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La clé ne doit donc **jamais** être sur GitHub, même en secret. Elle reste dans le magasin de clés Windows de l'utilisateur, qui confirme chaque signature. Tant que `assets/update-key.txt` est vide, rien n'est exigé.
+
+1. Une seule fois, par l'utilisateur : `tools\signature.ps1 -Creer`. Le script écrit la clé publique dans `assets/update-key.txt`, à envoyer dans le dépôt.
+2. Après chaque publication : `tools\signature.ps1 -Signer X.Y.Z`. Sans cela, les copies installées attendent et réessaient plus tard.
+3. La clé ne se copie pas. Si ce PC est perdu, les copies installées ne peuvent plus se mettre à jour seules : il faut une nouvelle clé et une installation à la main.
+
+Limite connue : quand bBrowser ne peut pas remplacer son programme (dossier protégé), il renvoie vers la page de téléchargement sans avoir contrôlé la signature.
+
 Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, puis **0.2.3**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
@@ -67,7 +95,7 @@ Sur son PC d'origine, `app/bBrowser.exe` est la version finale du commit `a4e55f
 ### Idées pour la suite
 
 - Refaire l'interface d'après les maquettes.
-- Anti-pub : sélecteur d'élément et choix des listes.
+- Anti-pub : choix des listes.
 
 ## Installer sur un nouveau PC
 
@@ -87,11 +115,13 @@ La première ligne de chaque fichier dit ce qu'il fait. Lire cette ligne avant d
 | Un simple interrupteur des réglages | `src/app/switches.rs`, `src/config.rs` et les deux fichiers de `lang` |
 | Les options du moteur | `Config::browser_args` dans `src/config.rs` |
 | Les échanges avec WebView2 | `src/webview.rs` |
+| Ce qui est vérifié à chaque page ouverte (liens, https, notifications) | `src/guard.rs` |
+| Les choix propres à un site | `src/site_rules.rs`, `src/app/site_menu.rs` |
 | L'anti-pub | `src/filters.rs`, `src/app/filter_lists.rs`, `src/adblock.rs`, `assets/filters/` |
 | YouTube | `src/youtube.rs`, `assets/youtube/` |
 | Le PiP | `src/app/pip.rs`, `src/pip_window.rs`, `assets/pip/toggle.js` |
 | La fin du moteur à la fermeture | `src/engine_exit.rs` |
-| Les mises à jour | `src/update.rs`, `src/app/updates.rs` |
+| Les mises à jour | `src/update.rs`, `src/app/updates.rs`, `src/signature.rs` |
 | L'icône et les notifications | `src/tray.rs`, `src/app/tray_icon.rs` |
 | L'import | `src/import/`, `src/app/import_opera.rs`, `src/app/import_page.rs` |
 | Geler et décharger les onglets | `src/tabs.rs`, `src/app/memory_policy.rs` |
@@ -128,13 +158,36 @@ Sur le second PC (Quadro RTX 6000), les totaux sont plus hauts ; seuls les écar
 | Redémarrer le processus graphique pendant la lecture | 85 Mo de moins | pas gardé : 60 Mo reviennent dès qu'on fait défiler la page, c'est le pilote NVIDIA qui prépare le dessin |
 | `--in-process-gpu` | environ 85 Mo de moins | pas gardé : un quart des images perdues, quatre fois plus de processeur |
 | `--disable-gpu-rasterization` | environ 13 à 25 Mo de moins | pas gardé, risque de défilement moins fluide, pas vérifié |
-| Sans `AudioServiceOutOfProcess`, `SpareRendererForSitePerProcess`, `MemoryCacheStrongReference` ou `PartitionAllocLargeThreadCacheSize` ; `--disable-breakpad` ; `--no-maglev` ; `--gpu-rasterization-msaa-sample-count=0` ; lumière d'ambiance de YouTube masquée ; `--mse-video-buffer-size-limit-mb` ; sans `StorageServiceOutOfProcess` ; `--no-sparkplug --max-lazy --single-threaded-gc` ; sans cache des shaders ; ménage demandé à la page (ramasse-miettes, pression mémoire) | rien de net | |
+| Sans `AudioServiceOutOfProcess`, `SpareRendererForSitePerProcess`, `MemoryCacheStrongReference` ou `PartitionAllocLargeThreadCacheSize` ; `--disable-breakpad` ; `--no-maglev` ; `--gpu-rasterization-msaa-sample-count=0` ; lumière d'ambiance de YouTube masquée ; `--mse-video-buffer-size-limit-mb` ; sans `StorageServiceOutOfProcess` ; `--no-sparkplug --max-lazy --single-threaded-gc` ; sans cache des shaders ; `--v8-cache-options=none` ; `--disable-lcd-text` ; `--jitless` ; mode sombre forcé (`WebContentsForceDark`) ; ménage demandé à la page (ramasse-miettes, pression mémoire) | rien de net | |
 
 Un même réglage varie de 10 à 20 Mo d'un essai à l'autre : comparer plusieurs copies lancées ensemble, sur au moins deux tours.
 
 Comparaison finale, deux copies de chaque version ensemble, six essais : 506 Mo en moyenne (499 à 510), contre 544 pour la 0.2.2 (531 à 587).
 
+Avec les douze fonctions du 23 décembre : 515 Mo en moyenne contre 510 pour la 0.2.3, quatre essais de chaque lancés ensemble. L'écart est dans la variation normale.
+
 Ce qui reste : la page YouTube (environ 225 Mo, dont 60 à 80 de JavaScript, 27 de scripts et 28 de vidéo en avance) et le processus graphique (environ 200 Mo, contre 82 sur une page simple).
+
+### Qualité de la vidéo
+
+Même vidéo, même copie : 513 Mo en 1080p, 472 en 720p, 446 en 480p, 435 en 360p.
+
+### Plusieurs onglets
+
+Mémoire de la page seule, sans compte connecté, au premier plan puis gelée :
+
+| Site | Devant | Gelé |
+|---|---|---|
+| Page simple | | 24 Mo |
+| Wikipédia, « France » | 163 Mo | 145 Mo |
+| GitHub | 102 Mo | 92 Mo |
+| Le Monde | 66 Mo | 61 Mo |
+| Discord, connexion | 195 Mo | 177 Mo |
+| WhatsApp Web, connexion | 177 Mo | 175 Mo |
+| Reddit | 38 Mo | 32 Mo |
+| Twitch, liste | 211 Mo | 203 Mo |
+
+**Geler ne libère presque rien, seul décharger libère vraiment** ; le réglage qui compte est donc `discard_after_mins` (5 minutes par défaut, 15 jusqu'à la 0.2.3). Un ramasse-miettes demandé avant le gel gagnerait une dizaine de Mo de plus sur les gros sites. `Memory.forciblyPurgeJavaScriptMemory` gagne davantage, mais ne pas s'en servir : il arrête les scripts de la page.
 
 ## Essayer et mesurer
 
@@ -153,6 +206,7 @@ node tools/essais/mesure.mjs "actuel=S:35"
 - `relance.ps1 -Exe <copie> -Dir <dossier> -How force -Rounds 12` arrête et redémarre aussitôt, puis compte les pages absentes.
 - `decodage.mjs` change de décodeur dans les deux sens avec les boutons des paramètres.
 - `maj.mjs` essaie les mises à jour avec un faux GitHub local ; il lui faut une version debug dans `EXE`. `NOTIF=1` garde une image de la notification.
+- `fonctions/` essaie les fonctions du 23 décembre, une par fichier : `node tools/essais/fonctions/site.mjs`. Il leur faut une version debug nommée `bbt.exe` dans le dossier des essais, et l'`openssl` de Git dans le PATH. La fenêtre est sur l'écran mais invisible, derrière les autres et sans prendre la souris (`fantome.py`) ; `pip-720.mjs` et `selecteur.mjs` veulent un profil où les cookies de YouTube sont déjà refusés. Relire une page juste après un rechargement donne parfois l'ancienne : attendre une seconde.
 - `BBROWSER_ESSAIS` et `PORT_ESSAIS` donnent un autre dossier et un autre port, pour lancer plusieurs copies à la fois.
 - `ui.py list <pid>`, `shot`, `click` et `close` pilotent la fenêtre sans prendre la souris.
 - Fermer avec `taskkill /IM bb.exe /T /F`. Ne jamais arrêter `bBrowser.exe` : c'est celui de l'utilisateur.

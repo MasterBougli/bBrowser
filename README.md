@@ -14,10 +14,24 @@ L'interface est native ([Slint](https://slint.dev)) et les pages sont affichées
 - **Anti-pub intégré**, sans extension : les listes et les scripts d'uBlock Origin, exécutés par un moteur en Rust.
 - **YouTube à ta façon** : masque les Shorts, le chat, les écrans de fin… et lis une playlist à l'envers.
 - **Icône près de l'horloge** et notifications Windows des sites et des téléchargements.
+- **Deux pages côte à côte**, depuis le menu ⋮ ou un clic droit sur un onglet.
+- **Sélecteur d'élément** : montre une partie d'une page, elle reste masquée sur ce site.
+- **Autorisations par site** (caméra, micro, position, notifications…), derrière l'icône à gauche de l'adresse.
+- **Mode sombre forcé** sur tous les sites, si tu l'actives.
 - **Mises à jour automatiques** depuis GitHub, avec une notification quand l'installation doit se faire à la main.
 - **Plusieurs langues** : un fichier par langue dans [`lang`](lang), modifiable avec un simple éditeur de texte.
 - **Extensions** du Chrome Web Store et des modules Edge.
 - Onglets épinglés et privés, historique, favoris avec dossiers, gestionnaire de mots de passe, mode sombre.
+
+## Sécurité et vie privée
+
+- **HTTPS d'abord** : bBrowser essaie la version chiffrée de chaque site et prévient quand il n'y en a pas.
+- **Liens nettoyés** : les paramètres qui servent à te suivre (`utm_source`, `fbclid`…) sont retirés.
+- **Windows Hello** avant de montrer ou de copier un mot de passe.
+- **Mots de passe fuités** : une fois par semaine, bBrowser cherche les tiens dans les listes de [Have I Been Pwned](https://haveibeenpwned.com/Passwords). Seuls les 5 premiers caractères de leur empreinte sont envoyés, jamais un mot de passe.
+- **Sécurité renforcée** au choix, site par site : le JavaScript n'y est plus compilé, ce qui bloque la plupart des attaques contre le moteur mais le ralentit.
+
+Tout se règle ou se coupe dans les paramètres.
 
 ## Mémoire avec une vidéo YouTube
 
@@ -26,7 +40,7 @@ Même vidéo 1080p à 60 images par seconde, mémoire privée de tous les proces
 | Version | Mémoire |
 |---|---|
 | Avant optimisation | environ 800 Mo |
-| Maintenant | environ 520 Mo |
+| Maintenant | environ 510 Mo |
 
 L'essentiel du gain vient du format vidéo. YouTube envoie de l'AV1, que les cartes graphiques d'avant 2020 ne savent pas décoder : le processeur s'en charge et garde beaucoup d'images en mémoire. bBrowser demande alors du VP9, décodé par la carte. En échange, la vidéo consomme un peu plus de connexion. L'option « Éviter le format vidéo AV1 » se trouve dans les paramètres, partie YouTube.
 
@@ -75,7 +89,7 @@ Les données sont stockées dans `%LOCALAPPDATA%\bBrowser`. Pour une version por
 
 - L'import d'Opera GX peut demander une minute sur un gros profil, sans fenêtre visible pendant une partie du temps.
 - Les boutons d'extensions n'apparaissent pas dans la barre d'outils, une limite de WebView2.
-- L'anti-pub n'a pas encore toutes les fonctions d'uBlock Origin : pas de sélecteur d'élément ni de listes au choix.
+- L'anti-pub n'a pas encore toutes les fonctions d'uBlock Origin : pas de listes au choix.
 - La mémoire utilisée dépend surtout des pages ouvertes : un site lourd le reste dans tous les navigateurs.
 
 ## Mettre à jour les scripts d'uBlock Origin

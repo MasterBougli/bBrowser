@@ -17,6 +17,10 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     ui.on_tab_context_menu(|i| ui_post(UiEvent::TabContextMenu(i.max(0) as usize)));
     ui.on_toggle_tab_mute(|i| ui_post(UiEvent::ToggleMute(i.max(0) as usize)));
     ui.on_main_menu(|x, y| ui_post(UiEvent::MainMenu(x, y)));
+    ui.on_site_menu(|x, y| ui_post(UiEvent::SiteMenu(x, y)));
+    ui.on_open_over_http(|| ui_post(UiEvent::OpenOverHttp));
+    ui.on_leave_http_warning(|| ui_post(UiEvent::LeaveHttpWarning));
+    ui.on_check_leaks(|| ui_post(UiEvent::CheckLeaks));
     ui.on_address_menu(|| ui_post(UiEvent::AddressMenu));
     ui.on_navigate(|text| ui_post(UiEvent::Navigate(text.into())));
     ui.on_open_url(|url| ui_post(UiEvent::OpenUrl(url.into())));
@@ -125,6 +129,10 @@ impl App {
             UiEvent::ToggleMute(i) => self.toggle_mute(i),
             UiEvent::MainMenu(x, y) => self.main_menu(x, y),
             UiEvent::AddressMenu => self.address_menu(),
+            UiEvent::SiteMenu(x, y) => self.ask_for_site_menu(x, y),
+            UiEvent::OpenOverHttp => self.open_over_http(),
+            UiEvent::LeaveHttpWarning => self.leave_http_warning(),
+            UiEvent::CheckLeaks => self.check_leaks(true),
             UiEvent::Navigate(text) => {
                 if let Some(url) = url_input::to_url(&text, &self.cfg.search_url) {
                     self.navigate_active(url);
@@ -253,8 +261,9 @@ impl App {
                 self.password_query = q;
                 self.refresh_passwords();
             }
-            UiEvent::TogglePassword(id) => self.toggle_password(id),
-            UiEvent::CopyPassword(id) => self.copy_password(id),
+            UiEvent::TogglePassword(id) if self.shows_password(id) => self.toggle_password(id),
+            UiEvent::TogglePassword(id) => self.after_hello(hello::Guarded::ShowPassword(id)),
+            UiEvent::CopyPassword(id) => self.after_hello(hello::Guarded::CopyPassword(id)),
             UiEvent::OpenUrlFromOtherInstance(url) => {
                 // A link clicked in another app: the window comes up front, like Chrome's.
                 self.show_window();
@@ -357,7 +366,10 @@ impl App {
         match self.page() {
             Page::Web => {
                 let tab = &self.tabs[self.active];
-                if tab.view.is_some() {
+                if tab.http_warning.is_some() {
+                    self.load(self.active, tab.url.clone());
+                    self.layout_views();
+                } else if tab.view.is_some() {
                     self.with_active_view(WebView::reload);
                 } else if !tab.url.is_empty() {
                     self.ensure_view(self.active);

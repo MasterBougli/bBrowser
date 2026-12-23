@@ -22,16 +22,24 @@ impl App {
             VideoDecoding::Gpu => tr!("videos_now_on_gpu"),
             VideoDecoding::Cpu => tr!("videos_now_on_cpu"),
         };
+        if self.end_engine("the choice of what decodes videos changed") {
+            chosen
+        } else {
+            tr!("applies_after_restart")
+        }
+    }
+
+    /// Has the engine start again, for what it only reads then. `false` when that has to wait for the
+    /// next start of bBrowser.
+    pub(super) fn end_engine(&mut self, why: &str) -> bool {
         if self.ending_engine.is_some() {
-            return chosen; // The next engine has not read the settings yet.
+            return true; // The next engine has not read the settings yet.
         }
-        let Some(env) = self.env.clone().filter(|_| !self.would_lose_something()) else {
-            return tr!("applies_after_restart");
-        };
+        let Some(env) = self.env.clone().filter(|_| !self.would_lose_something()) else { return false };
         if !webview::on_browser_exit(&env, || post(Event::EngineEnded)) {
-            return tr!("applies_after_restart");
+            return false;
         }
-        log!("ending the engine: videos are now decoded by {:?}", self.cfg.video_decoding);
+        log!("ending the engine: {why}");
         self.ending_engine = Some(EndingEngine { _env: env, since_ms: self.now_ms() });
         let engine = self.closing_engine();
         self.close_devtools();
@@ -41,7 +49,7 @@ impl App {
         }
         self.drop_orphan_pip_window(None);
         self.refresh_tabs();
-        chosen
+        true
     }
 
     /// Downloads, text not sent yet and private sessions end with the engine.

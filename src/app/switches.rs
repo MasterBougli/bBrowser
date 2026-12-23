@@ -18,8 +18,22 @@ impl App {
                     ("notifications".into(), tr!("setting_notifications"), self.cfg.notifications),
                 ],
             ),
+            (
+                tr!("security_settings"),
+                vec![
+                    ("https-first".into(), tr!("setting_https_first"), self.cfg.https_first),
+                    ("clean-links".into(), tr!("setting_clean_links"), self.cfg.clean_links),
+                    ("refuse-notifications".into(), tr!("setting_refuse_notifications"), self.cfg.refuse_notifications),
+                    ("hello".into(), tr!("setting_hello"), self.cfg.hello),
+                    ("watch-leaks".into(), tr!("setting_watch_leaks"), self.cfg.watch_leaks),
+                ],
+            ),
+            (tr!("page_look_settings"), vec![("force-dark".into(), tr!("setting_force_dark"), self.cfg.force_dark)]),
             (tr!("memory_settings"), vec![("save-memory".into(), tr!("setting_save_memory"), self.cfg.save_memory)]),
-            (tr!("pip_settings"), vec![("pip-full".into(), tr!("setting_pip_full"), self.cfg.pip_full)]),
+            (tr!("pip_settings"), vec![
+                ("pip-full".into(), tr!("setting_pip_full"), self.cfg.pip_full),
+                ("pip-lower-quality".into(), tr!("setting_pip_lower_quality"), self.cfg.pip_lower_quality),
+            ]),
             ("YouTube", youtube.map(|(key, label, on)| (format!("youtube.{key}"), label, on)).collect()),
         ]
     }
@@ -43,6 +57,17 @@ impl App {
                 }
             }
             "pip-full" => self.cfg.pip_full = on,
+            "pip-lower-quality" => self.cfg.pip_lower_quality = on,
+            "https-first" => self.cfg.https_first = on,
+            "clean-links" => self.cfg.clean_links = on,
+            "refuse-notifications" => self.cfg.refuse_notifications = on,
+            "hello" if !on => return self.after_hello(hello::Guarded::StopAsking),
+            "hello" => self.cfg.hello = true,
+            "watch-leaks" => self.cfg.watch_leaks = on,
+            "force-dark" => {
+                self.cfg.force_dark = on;
+                self.darken_all();
+            }
             "save-memory" => {
                 self.cfg.save_memory = on;
                 self.set_status(tr!("applies_after_restart"));
@@ -54,6 +79,11 @@ impl App {
                 }
             }
         }
+        self.save_switches();
+    }
+
+    pub(super) fn save_switches(&mut self) {
+        self.guard.follow(&self.cfg);
         if self.cfg.save(&self.paths.config()).is_err() {
             self.set_status(tr!("cannot_save_settings"));
         }

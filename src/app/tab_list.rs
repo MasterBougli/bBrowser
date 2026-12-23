@@ -102,7 +102,7 @@ impl App {
             }
         }
         self.ensure_view(idx);
-        self.layout_views();
+        self.show_split();
         match page {
             Page::NewTab => {
                 self.refresh_top_sites();
@@ -143,6 +143,7 @@ impl App {
             }
         }
         let opener = tab.opener;
+        self.forget_split_of(tab.id);
         drop(tab); // closes its WebView
         self.session_dirty = true;
 
@@ -177,6 +178,7 @@ impl App {
             tab.title.clear();
         }
         tab.url = url;
+        tab.http_warning = None;
         self.session_dirty = true;
         if page != Page::Web {
             tab.title = INTERNAL_PAGES.iter().find(|p| p.0 == page).map_or("", |p| (p.2)()).to_string();

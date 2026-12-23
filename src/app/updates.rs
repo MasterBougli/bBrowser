@@ -24,6 +24,10 @@ fn update_from_github(root: &Path, blocked: Option<String>, report: impl Fn(Upda
     };
     let version = release.version.trim_start_matches('v').to_string();
     log!("update available: {version}");
+    if update::waits_for_signature(&release) {
+        log!("update {version} is not signed yet");
+        return report(UpdateStep::Failed(tr!("update_not_signed_yet", version = version)));
+    }
     let replaceable = match blocked {
         Some(reason) => Err(reason),
         None => std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| update::can_replace(&exe)),
@@ -36,6 +40,11 @@ fn update_from_github(root: &Path, blocked: Option<String>, report: impl Fn(Upda
         Ok(()) => {
             log!("update {version} downloaded");
             report(UpdateStep::Ready(version));
+        }
+        // Not something to have people install by hand.
+        Err(reason) if reason.contains(tr!("update_badly_signed")) => {
+            log!("update {version} REFUSED: its signature is wrong");
+            report(UpdateStep::Failed(reason));
         }
         Err(reason) => {
             log!("update {version} has to be installed by hand: {reason}");

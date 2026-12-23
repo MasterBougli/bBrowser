@@ -62,6 +62,8 @@ export struct PasswordData {
     password: string,
     revealed: bool,
     favicon: image,
+    // What to say when it was found among stolen passwords; empty otherwise.
+    leaked: string,
 }
 
 export struct ExtensionData {

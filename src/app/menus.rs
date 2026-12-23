@@ -21,6 +21,8 @@ impl App {
             },
             MenuItem::Separator,
             MenuItem::entry(15, tr!("picture_picture_video_menu")),
+            MenuItem::entry(16, if self.companion().is_some() { tr!("end_split") } else { tr!("split_menu") }),
+            MenuItem::entry(17, tr!("hide_element_menu")),
             MenuItem::entry(8, tr!("full_screen_menu")),
             MenuItem::entry(9, tr!("developer_tools_menu")),
             MenuItem::Separator,
@@ -52,6 +54,8 @@ impl App {
             13 => self.quit("Quitter in the menu"),
             14 => self.show_page(Page::Passwords),
             15 => self.toggle_pip(),
+            16 => self.toggle_split(),
+            17 => self.pick_element(),
             _ => {}
         }
     }

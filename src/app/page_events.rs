@@ -44,6 +44,7 @@ impl App {
                 // every change, not only when the URL differs: the omnibox and MCP set the tab's
                 // URL before the page loads.
                 self.apply_zoom(idx);
+                self.darken(idx);
                 let tab = &mut self.tabs[idx];
                 if tab.recorded_url != tab.url && !tab.private {
                     tab.recorded_url = tab.url.clone();
@@ -55,8 +56,16 @@ impl App {
                     self.refresh_toolbar();
                 }
             }
-            EngineEvent::NavigationStarting => {
+            EngineEvent::Reroute(to) => self.on_reroute(idx, to),
+            EngineEvent::ContentLoading { error } => {
+                if !error {
+                    self.tabs[idx].https_try = None;
+                }
+            }
+            EngineEvent::Focused => self.on_page_focused(idx),
+            EngineEvent::NavigationStarting { redirected } => {
                 debug!("tab {id}: navigation starting");
+                self.on_page_starting(idx, redirected);
                 self.close_pip_window(id);
                 self.tabs[idx].loading = true;
                 // The new document starts without the old one's typing.
@@ -68,6 +77,9 @@ impl App {
             }
             EngineEvent::NavigationCompleted(error) => {
                 self.drop_orphan_pip_window(Some(id));
+                if let Some(error) = &error {
+                    self.on_page_failed(idx, error);
+                }
                 match error {
                     Some(error) => log!("tab {id}: page failed to load ({}): {error}", self.tabs[idx].site()),
                     None => debug!("tab {id}: page loaded ({})", self.tabs[idx].site()),

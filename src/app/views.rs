@@ -66,8 +66,12 @@ impl App {
         let env = self.env.clone();
         let attached = match (result, env) {
             (Ok(controller), Some(env)) => {
-                let blocker = self.cfg.adblock.then(|| webview::Blocker { domains: self.blocklist.clone(), filters: self.filters.clone() });
-                WebView::attach(controller, &env, id, blocker).map_err(|e| e.message().to_string())
+                let blocker = self.cfg.adblock.then(|| webview::Blocker {
+                    domains: self.blocklist.clone(),
+                    filters: self.filters.clone(),
+                    sites: self.sites.clone(),
+                });
+                WebView::attach(controller, &env, id, self.guard.clone(), blocker).map_err(|e| e.message().to_string())
             }
             (Err(e), _) => Err(e),
             (Ok(_), None) => Err(tr!("webview2_environment_closed").into()),
@@ -98,6 +102,7 @@ impl App {
                 let tab = &mut self.tabs[idx];
                 tab.view = Some(view);
                 tab.suspended = false;
+                self.darken(idx);
                 self.apply_zoom(idx);
                 self.layout_views();
                 // Focus the page unless the user has started typing a new address meanwhile.
@@ -130,14 +135,16 @@ impl App {
     }
 
     pub(super) fn web_shown(&self) -> bool {
-        self.page() == Page::Web && !self.suggestions_open && !self.minimized && !self.in_tray
+        let warns = self.tabs.get(self.active).is_some_and(|t| t.http_warning.is_some());
+        self.page() == Page::Web && !warns && !self.suggestions_open && !self.minimized && !self.in_tray
     }
 
     /// Shows the active tab's WebView over the page area (or hides it when a Slint page or the
     /// suggestion list needs that space), hides the others, and positions the DevTools view.
     pub(super) fn layout_views(&mut self) {
         let show = self.web_shown();
-        let bounds = self.web_view_bounds();
+        self.sync_http_warning();
+        let (bounds, beside) = self.split_bounds();
         let mut active_controller = None;
         let window_gone = self.minimized || self.in_tray;
         for (i, tab) in self.tabs.iter().enumerate() {
@@ -158,6 +165,9 @@ impl App {
                 view.set_bounds(bounds);
                 view.set_visible(show || self.shows_in_pip_window(tab.id));
                 active_controller = Some(view.controller.clone());
+            } else if let Some((_, bounds)) = beside.filter(|(idx, _)| *idx == i) {
+                view.set_bounds(bounds);
+                view.set_visible(show || self.shows_in_pip_window(tab.id));
             } else if self.shows_in_pip_window(tab.id) {
                 // The player is in the small window but still run by this page, which a hidden page
                 // would slow down. It goes on out of sight instead, beside the window.

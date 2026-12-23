@@ -24,14 +24,34 @@ if (!video) return 'none';
 if (options.full && full && video.getRootNode() === document) {
   try {
     await openFullWindow(video);
+    if (options.lowerQuality) lowerQuality(video, full.window, 'pagehide');
     return 'on';
   } catch (e) { return `plain: ${e.name} ${e.message}`; }
 }
 try {
   video.disablePictureInPicture = false;
   await video.requestPictureInPicture();
+  if (options.lowerQuality) lowerQuality(video, video, 'leavepictureinpicture');
   return 'on';
 } catch (e) { return `error: ${e.name} ${e.message}`; }
+
+// A small window needs no more than 720p: YouTube's player is held to that until `end` comes, then
+// goes back to what it was allowed before.
+function lowerQuality(video, source, end) {
+  const player = video.closest('.html5-video-player');
+  if (!player?.setPlaybackQualityRange) return;
+  const levels = player.getAvailableQualityLevels?.() ?? [];
+  const low = ['hd720', 'large', 'medium', 'small', 'tiny'];
+  const before = player.getPreferredQuality?.() ?? 'auto';
+  if (!levels.includes('hd720') || low.includes(levels[0]) || low.includes(before)) return;
+  // Asked for 720p itself, YouTube changes at once. Given a range, it first plays all it has loaded,
+  // which is enough to keep a video that is already lower from going up.
+  // YouTube notes it as the user's choice for every video to come: its note is put back as it was.
+  const note = 'yt-player-quality', noted = localStorage.getItem(note);
+  player.setPlaybackQualityRange(low.includes(player.getPlaybackQuality?.()) ? 'tiny' : 'hd720', 'hd720');
+  if (noted === null) localStorage.removeItem(note); else localStorage.setItem(note, noted);
+  source.addEventListener(end, () => player.setPlaybackQualityRange(before, before), { once: true });
+}
 
 // The site's player around the video: the largest parent that is no bigger than the video.
 function playerOf(video) {

@@ -37,6 +37,14 @@ impl Paths {
     pub fn zoom(&self) -> PathBuf {
         self.root.join("zoom.json")
     }
+    /// What the user chose for single sites.
+    pub fn sites(&self) -> PathBuf {
+        self.root.join("sites.json")
+    }
+    /// An empty file: its date tells when the passwords were last checked for leaks.
+    pub fn leaks_checked(&self) -> PathBuf {
+        self.root.join("leaks-checked")
+    }
     /// The ad blocker's compiled lists.
     pub fn filters(&self) -> PathBuf {
         self.root.join("filters")

@@ -38,23 +38,31 @@ use bbrowser_ui::*;
 mod address_bar;
 mod bookmarks;
 mod commands;
+mod dark_pages;
 mod devtools_pane;
 mod downloads;
 mod extensions;
 mod filter_lists;
+mod hello;
 mod history;
+mod https_first;
 mod import_opera;
 mod import_page;
+mod leaks;
 mod mcp_calls;
 mod memory_policy;
 mod menus;
 mod page_events;
 mod passwords;
 mod periodic;
+mod picker;
 mod pip;
 mod refresh;
 mod settings;
+mod site_menu;
+mod split_view;
 mod startup;
+mod strict_sites;
 mod switches;
 mod tab_menu;
 mod tray_icon;
@@ -147,6 +155,13 @@ pub enum Event {
     CookiesImported { stored: usize },
     /// What the page answered to a picture-in-picture request.
     Pip { tab: TabId, result: String },
+    /// The permissions the site menu was waiting for, and where the menu goes, in logical pixels.
+    SiteMenu { tab: TabId, x: f32, y: f32, permissions: Vec<webview::SitePermission> },
+    /// The part of the page the user pointed at, as a CSS selector.
+    ElementPicked { tab: TabId, host: String, selector: String },
+    /// Windows Hello answered.
+    Hello { what: hello::Guarded, answer: crate::hello::Answer },
+    LeaksChecked { by_user: bool, result: Result<leaks::LeakReport, String> },
     Tray(crate::tray::TrayEvent),
     FiltersUpdated(Result<(), String>),
     PipViewCreated { result: Result<ICoreWebView2Controller, String>, request: NewWindowRequest },
@@ -239,6 +254,11 @@ pub enum UiEvent {
     /// The ⋮ button was clicked; its bottom-right corner in logical window coordinates.
     MainMenu(f32, f32),
     AddressMenu,
+    /// The icon left of the address was clicked; where its menu goes, in logical window coordinates.
+    SiteMenu(f32, f32),
+    /// The buttons of the page that warns about a site without https.
+    OpenOverHttp,
+    LeaveHttpWarning,
     ToggleDevtools,
     /// A dock button on the DevTools strip.
     DockDevtools(DockSide),
@@ -253,6 +273,7 @@ pub enum UiEvent {
     /// A row's eye button on the passwords page, by index into the saved logins.
     TogglePassword(usize),
     CopyPassword(usize),
+    CheckLeaks,
     /// A second launch asked this instance to open a URL.
     OpenUrlFromOtherInstance(String),
 }
@@ -464,6 +485,12 @@ struct Tab {
     pip: bool,
     /// The user muted the tab; outlives its WebView, like its URL.
     muted: bool,
+    /// Its page was http and is being asked for over https.
+    https_try: Option<https_first::HttpsTry>,
+    /// Its page has no https, and the user has not said yet whether to open it.
+    http_warning: Option<https_first::HttpWarning>,
+    /// The engine was told to darken its page.
+    darkened: bool,
 }
 
 impl Tab {
@@ -489,6 +516,9 @@ impl Tab {
             audible: false,
             pip: false,
             muted: false,
+            https_try: None,
+            http_warning: None,
+            darkened: false,
         }
     }
 
@@ -501,6 +531,9 @@ impl Tab {
         self.unsaved = false;
         self.audible = false;
         self.pip = false;
+        self.https_try = None;
+        self.http_warning = None;
+        self.darkened = false;
     }
 
     /// Which site the tab shows, for the log: the host only, and nothing of a private tab's.
@@ -549,6 +582,11 @@ struct App {
     env: Option<ICoreWebView2Environment>,
     blocklist: Rc<Blocklist>,
     filters: Rc<crate::filters::Filters>,
+    /// What pages are held to before they load.
+    guard: Rc<crate::guard::Guard>,
+    /// What the user chose for single sites.
+    sites: Rc<crate::site_rules::SiteRules>,
+    split: Option<split_view::Split>,
     /// When the age of the filter lists was last looked at.
     filters_checked_ms: Option<u64>,
     /// The tab whose page was just told to open the full picture-in-picture window.
@@ -607,6 +645,12 @@ struct App {
     saved_logins: Vec<import::login_db::SavedLogin>,
     password_key: Option<import::crypto::Key>,
     password_query: String,
+    /// Until then, passwords are shown without asking Windows Hello again.
+    hello_until_ms: u64,
+    leaks_checking: bool,
+    leaks_due_ms: u64,
+    /// How often each login's password was found in leaks, as of the last check.
+    leaked_logins: HashMap<leaks::Login, u64>,
     /// The docked DevTools WebView, once attached.
     devtools_view: Option<WebView>,
     devtools_creating: bool,

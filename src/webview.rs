@@ -12,7 +12,8 @@ use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, BrowserExtensionEnableCompletedHandler, BrowserProcessExitedEventHandler,
     CapturePreviewCompletedHandler,
-    ContainsFullScreenElementChangedEventHandler,
+    ContainsFullScreenElementChangedEventHandler, ContentLoadingEventHandler, FocusChangedEventHandler,
+    GetNonDefaultPermissionSettingsCompletedHandler, SetPermissionStateCompletedHandler,
     ExecuteScriptCompletedHandler, GetProcessExtendedInfosCompletedHandler,
     BrowserExtensionRemoveCompletedHandler, CallDevToolsProtocolMethodCompletedHandler, CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, DevToolsProtocolEventReceivedEventHandler,
@@ -32,11 +33,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_ME
 
 use crate::adblock::Blocklist;
 use crate::filters::{Filters, Verdict};
+use crate::guard::{watch_permissions, Guard, Reroute};
 use crate::app::{post, Event};
 use crate::devtools;
 use crate::import::opera::{Cookie, SameSite};
 use crate::logging::{debug, log};
 use crate::shortcuts::{self, Modifiers, Shortcut};
+use crate::site_rules::SiteRules;
 use crate::i18n::tr;
 use crate::tabs::TabId;
 
@@ -58,7 +61,14 @@ pub fn blocked_requests() -> u64 {
 pub enum EngineEvent {
     TitleChanged(String),
     SourceChanged(String),
-    NavigationStarting,
+    /// A page starts to load; whether it is the next stop of one that already had.
+    NavigationStarting { redirected: bool },
+    /// The page was stopped before it started: it is to be loaded from there instead.
+    Reroute(Reroute),
+    /// The site answered, or the engine shows its own page to say that it did not.
+    ContentLoading { error: bool },
+    /// The page took the keyboard, as when it is clicked.
+    Focused,
     /// Why the page did not load; None when it did, or when the navigation was superseded.
     NavigationCompleted(Option<String>),
     /// A WebView2 process this tab used went away: what, why, and the hosts of the frames it ran.
@@ -412,6 +422,8 @@ pub fn create_controller(
 pub struct WebView {
     pub controller: ICoreWebView2Controller,
     pub core: ICoreWebView2,
+    /// What its pages start with, when the ad blocker is on.
+    scripts: Option<Rc<PageScripts>>,
 }
 
 impl Drop for WebView {
@@ -428,13 +440,14 @@ impl WebView {
         controller: ICoreWebView2Controller,
         env: &ICoreWebView2Environment,
         tab: TabId,
+        guard: Rc<Guard>,
         blocker: Option<Blocker>,
     ) -> windows::core::Result<Self> {
         unsafe {
             controller.SetIsVisible(false)?;
             let core = controller.CoreWebView2()?;
             // From here on, an early `?` return drops `view`, which closes the controller.
-            let view = Self { controller, core };
+            let mut view = Self { controller, core, scripts: None };
             let (controller, core) = (&view.controller, &view.core);
 
             let settings = core.Settings()?;
@@ -448,6 +461,10 @@ impl WebView {
             }
 
             let mut token = 0i64;
+            watch_permissions(core, guard.clone())?;
+            // The navigation last stopped to be started again elsewhere.
+            let stopped = Rc::new(Cell::new(0u64));
+            let stopped_id = stopped.clone();
 
             core.add_DocumentTitleChanged(
                 &DocumentTitleChangedEventHandler::create(Box::new(move |sender, _| {
@@ -474,8 +491,38 @@ impl WebView {
             )?;
 
             core.add_NavigationStarting(
-                &NavigationStartingEventHandler::create(Box::new(move |_, _| {
-                    post_engine(tab, EngineEvent::NavigationStarting);
+                &NavigationStartingEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    if let Some(elsewhere) = guard.check(&args) {
+                        args.SetCancel(true)?;
+                        let mut id = 0;
+                        args.NavigationId(&mut id)?;
+                        stopped.set(id);
+                        post_engine(tab, EngineEvent::Reroute(elsewhere));
+                        return Ok(());
+                    }
+                    let mut redirected = BOOL(0);
+                    args.IsRedirected(&mut redirected)?;
+                    post_engine(tab, EngineEvent::NavigationStarting { redirected: redirected.as_bool() });
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+
+            core.add_ContentLoading(
+                &ContentLoadingEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut error = BOOL(0);
+                    args.IsErrorPage(&mut error)?;
+                    post_engine(tab, EngineEvent::ContentLoading { error: error.as_bool() });
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+
+            controller.add_GotFocus(
+                &FocusChangedEventHandler::create(Box::new(move |_, _| {
+                    post_engine(tab, EngineEvent::Focused);
                     Ok(())
                 })),
                 &mut token,
@@ -483,6 +530,13 @@ impl WebView {
 
             core.add_NavigationCompleted(
                 &NavigationCompletedEventHandler::create(Box::new(move |_, args| {
+                    let mut id = 0;
+                    if let Some(args) = &args {
+                        args.NavigationId(&mut id)?;
+                    }
+                    if id == stopped_id.replace(0) && id != 0 {
+                        return Ok(()); // The page goes on loading from its other address.
+                    }
                     let error = args.as_ref().and_then(navigation_error);
                     post_engine(tab, EngineEvent::NavigationCompleted(error));
                     Ok(())
@@ -723,7 +777,8 @@ impl WebView {
             }
 
             if let Some(blocker) = blocker {
-                install_blocker(core, env, tab, blocker)?;
+                let scripts = install_blocker(core, env, tab, blocker)?;
+                view.scripts = Some(scripts);
             }
 
             Ok(view)
@@ -758,6 +813,19 @@ impl WebView {
             // No URL in the log: it may be a private tab's.
             log!("navigate failed: {}", hresult_message(&e));
         }
+    }
+
+    /// Has the page start with what the user hides on its site as of now.
+    pub fn refresh_scripts(&self) {
+        if let Some(scripts) = &self.scripts {
+            scripts.follow(&self.core, &self.source());
+        }
+    }
+
+    /// The address of the page it shows.
+    pub fn source(&self) -> String {
+        let mut uri = PWSTR::null();
+        unsafe { self.core.Source(&mut uri) }.map(|()| take_pwstr(uri)).unwrap_or_default()
     }
 
     pub fn go_back(&self) {
@@ -958,6 +1026,53 @@ impl WebView {
         }
     }
 
+    /// Darkens the page whatever its site thinks of it, or stops doing so.
+    pub fn force_dark(&self, on: bool) {
+        let params = if on { r#"{"enabled":true}"# } else { "{}" };
+        unsafe {
+            let _ = self.core.CallDevToolsProtocolMethod(
+                windows::core::w!("Emulation.setAutoDarkModeOverride"),
+                &HSTRING::from(params),
+                None::<&ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>,
+            );
+        }
+    }
+
+    /// What the user already answered this site, or chose for it. Without an answer from the engine
+    /// `done` gets an empty list.
+    pub fn permissions(&self, origin: &str, done: impl FnOnce(Vec<SitePermission>) + 'static) {
+        let origin = origin.to_string();
+        let done = Rc::new(Cell::new(Some(done)));
+        let when_read = done.clone();
+        let handler = GetNonDefaultPermissionSettingsCompletedHandler::create(Box::new(move |_, list| {
+            if let Some(done) = when_read.take() {
+                done(list.map(|list| unsafe { read_permissions(&list, &origin) }).unwrap_or_default());
+            }
+            Ok(())
+        }));
+        let asked = self.profile().is_some_and(|p| unsafe { p.GetNonDefaultPermissionSettings(&handler) }.is_ok());
+        // Looked at only now: the engine answers later, and its answer needs `done`.
+        if !asked {
+            if let Some(done) = done.take() {
+                done(Vec::new());
+            }
+        }
+    }
+
+    pub fn set_permission(&self, origin: &str, permission: SitePermission) {
+        let Some(profile) = self.profile() else { return };
+        let handler = SetPermissionStateCompletedHandler::create(Box::new(|result| {
+            if let Err(e) = result {
+                log!("cannot change a site's permission: {}", hresult_message(&e));
+            }
+            Ok(())
+        }));
+        let (kind, state) = (COREWEBVIEW2_PERMISSION_KIND(permission.kind), COREWEBVIEW2_PERMISSION_STATE(permission.state));
+        if let Err(e) = unsafe { profile.SetPermissionState(kind, &HSTRING::from(origin), state, &handler) } {
+            log!("cannot change a site's permission: {}", hresult_message(&e));
+        }
+    }
+
     pub fn profile(&self) -> Option<ICoreWebView2Profile7> {
         let wv13 = self.core.cast::<ICoreWebView2_13>().ok()?;
         unsafe { wv13.Profile().ok()?.cast::<ICoreWebView2Profile7>().ok() }
@@ -1048,6 +1163,29 @@ impl WebView {
     }
 }
 
+/// One of the things a site may be allowed, in WebView2's own numbers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SitePermission {
+    /// A `COREWEBVIEW2_PERMISSION_KIND`.
+    pub kind: i32,
+    /// A `COREWEBVIEW2_PERMISSION_STATE`: 0 ask, 1 allow, 2 refuse.
+    pub state: i32,
+}
+
+unsafe fn read_permissions(list: &ICoreWebView2PermissionSettingCollectionView, origin: &str) -> Vec<SitePermission> {
+    let mut count = 0;
+    let _ = list.Count(&mut count);
+    let mut found = Vec::new();
+    for setting in (0..count).filter_map(|i| list.GetValueAtIndex(i).ok()) {
+        let (mut kind, mut state, mut of) = (COREWEBVIEW2_PERMISSION_KIND::default(), COREWEBVIEW2_PERMISSION_STATE::default(), PWSTR::null());
+        let read = setting.PermissionKind(&mut kind).and_then(|()| setting.PermissionState(&mut state)).and_then(|()| setting.PermissionOrigin(&mut of));
+        if read.is_ok() && take_pwstr(of).trim_end_matches('/') == origin {
+            found.push(SitePermission { kind: kind.0, state: state.0 });
+        }
+    }
+    found
+}
+
 /// One WebView2 process. For a renderer, `pages` holds the main-frame id of every page it runs a
 /// frame of: a cross-site iframe in a renderer of its own (ads, embeds, Polymarket's widgets)
 /// counts toward the page that embeds it, which is what goes when that page is discarded.
@@ -1132,6 +1270,57 @@ unsafe fn main_frame_id(frame: ICoreWebView2FrameInfo) -> Option<u32> {
 pub struct Blocker {
     pub domains: Rc<Blocklist>,
     pub filters: Rc<Filters>,
+    /// What the user hid by hand.
+    pub sites: Rc<SiteRules>,
+}
+
+/// The scripts the pages of one view start with, as they stand now.
+struct PageScripts {
+    blocker: Blocker,
+    given: RefCell<Vec<Rc<PageScript>>>,
+}
+
+struct PageScript {
+    text: String,
+    /// What the engine calls it, once it has taken it.
+    id: RefCell<Option<String>>,
+    dropped: Cell<bool>,
+}
+
+impl PageScripts {
+    /// Gives the engine what this page needs. A script that stays is left alone: the engine takes a new
+    /// one a little later, and a page that loads fast would start without it.
+    fn follow(&self, core: &ICoreWebView2, url: &str) {
+        let wanted: Vec<String> = [self.blocker.filters.page_script(url), self.blocker.sites.hide_script(url)].into_iter().flatten().collect();
+        let mut given = self.given.borrow_mut();
+        given.retain(|script| {
+            let keep = wanted.contains(&script.text);
+            if !keep {
+                script.dropped.set(true);
+                if let Some(id) = script.id.take() {
+                    let _ = unsafe { core.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(id)) };
+                }
+            }
+            keep
+        });
+        for text in wanted {
+            if given.iter().any(|script| script.text == text) {
+                continue;
+            }
+            let script = Rc::new(PageScript { text, id: RefCell::default(), dropped: Cell::new(false) });
+            let (taken, engine) = (script.clone(), core.clone());
+            let handler = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |result, id| {
+                if result.is_ok() && taken.dropped.get() {
+                    let _ = unsafe { engine.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(id)) };
+                } else if result.is_ok() {
+                    *taken.id.borrow_mut() = Some(id);
+                }
+                Ok(())
+            }));
+            let _ = unsafe { core.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(&script.text), &handler) };
+            given.push(script);
+        }
+    }
 }
 
 impl Blocker {
@@ -1162,32 +1351,36 @@ fn request_kind(context: COREWEBVIEW2_WEB_RESOURCE_CONTEXT, is_page: bool) -> Op
 
 /// Blocks what the lists block, with an empty 403 or a harmless stand-in, and gives each page the
 /// script that hides the rest.
-fn install_blocker(core: &ICoreWebView2, env: &ICoreWebView2Environment, tab: TabId, blocker: Blocker) -> windows::core::Result<()> {
+fn install_blocker(
+    core: &ICoreWebView2,
+    env: &ICoreWebView2Environment,
+    tab: TabId,
+    blocker: Blocker,
+) -> windows::core::Result<Rc<PageScripts>> {
+    let page_scripts = Rc::new(PageScripts { blocker: blocker.clone(), given: RefCell::default() });
     let page = Rc::new(RefCell::new(String::new()));
     let mut token = 0i64;
     unsafe {
-        let scripts: Rc<RefCell<Vec<String>>> = Rc::default();
-        let (filters, address) = (blocker.filters.clone(), page.clone());
+        let (scripts, address) = (page_scripts.clone(), page.clone());
         core.add_NavigationStarting(
             &NavigationStartingEventHandler::create(Box::new(move |core, args| {
                 let (Some(core), Some(args)) = (core, args) else { return Ok(()) };
                 let mut uri = PWSTR::null();
                 args.Uri(&mut uri)?;
                 let uri = take_pwstr(uri);
-                for id in scripts.take() {
-                    let _ = core.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(id));
-                }
-                if let Some(script) = filters.page_script(&uri) {
-                    let scripts = scripts.clone();
-                    let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |result, id| {
-                        if result.is_ok() {
-                            scripts.borrow_mut().push(id);
-                        }
-                        Ok(())
-                    }));
-                    let _ = core.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added);
-                }
+                scripts.follow(&core, &uri);
                 *address.borrow_mut() = uri;
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        // For a page that was faster than the engine took its script. Hiding twice does no harm.
+        let (sites, address) = (blocker.sites.clone(), page.clone());
+        core.add_ContentLoading(
+            &ContentLoadingEventHandler::create(Box::new(move |core, _| {
+                if let (Some(core), Some(script)) = (core, sites.hide_script(&address.borrow())) {
+                    let _ = core.ExecuteScript(&HSTRING::from(script), None::<&ICoreWebView2ExecuteScriptCompletedHandler>);
+                }
                 Ok(())
             })),
             &mut token,
@@ -1239,7 +1432,7 @@ fn install_blocker(core: &ICoreWebView2, env: &ICoreWebView2Environment, tab: Ta
             &mut token,
         )?;
     }
-    Ok(())
+    Ok(page_scripts)
 }
 
 // ---------------------------------------------------------------------------------------------

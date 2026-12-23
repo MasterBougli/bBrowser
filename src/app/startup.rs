@@ -48,6 +48,9 @@ impl App {
             blocklist: Rc::new(Blocklist::load(&paths.blocklist())),
             filters: Rc::new(crate::filters::Filters::load(&paths.filters())),
             filters_checked_ms: None,
+            guard: Rc::default(),
+            sites: Rc::new(crate::site_rules::SiteRules::load(&paths.sites())),
+            split: None,
             pip_asked: None,
             pip_window: None,
             bookmarks: Bookmarks::load(&paths.bookmarks()),
@@ -96,6 +99,10 @@ impl App {
             saved_logins: Vec::new(),
             password_key: None,
             password_query: String::new(),
+            hello_until_ms: 0,
+            leaks_checking: false,
+            leaks_due_ms: 0,
+            leaked_logins: HashMap::new(),
             devtools_view: None,
             devtools_creating: false,
             pending_devtools_url: None,
@@ -118,6 +125,7 @@ impl App {
             downloads_running: HashSet::new(),
             last_download: None,
         };
+        app.guard.follow(&app.cfg);
         if let Some(e) = cfg_error {
             log!("{e}");
             app.ui.set_notice(e.into());
@@ -187,6 +195,10 @@ impl App {
             Event::Pip { tab, result } => self.on_pip(tab, result),
             Event::PipViewCreated { result, request } => self.on_pip_view_created(result, request),
             Event::PipWindow(event) => self.on_pip_window(event),
+            Event::SiteMenu { tab, x, y, permissions } => self.site_menu(tab, x, y, &permissions),
+            Event::ElementPicked { tab, host, selector } => self.on_element_picked(tab, &host, selector),
+            Event::Hello { what, answer } => self.on_hello(what, answer),
+            Event::LeaksChecked { by_user, result } => self.on_leaks_checked(by_user, result),
             Event::Tray(event) => self.on_tray(event),
             Event::FiltersUpdated(result) => self.on_filters_updated(result),
             Event::EngineEnded => self.on_engine_ended(),
@@ -220,6 +232,7 @@ impl App {
         if self.cfg.docked_devtools {
             args = format!("{args} {}", devtools::browser_switches());
         }
+        self.write_strict_sites();
         log!("creating WebView2 environment with args: {args}");
         let result = webview::create_environment(&self.paths.webview_data(), args, |result| {
             post(Event::EnvironmentReady(result));

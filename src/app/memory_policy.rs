@@ -6,7 +6,7 @@ impl App {
     pub(super) fn discard(&mut self, id: TabId) {
         let Some(idx) = self.index_of(id) else { return };
         let tab = &self.tabs[idx];
-        if idx == self.active || tab.creating || tab.view.is_none() {
+        if idx == self.active || self.companion() == Some(idx) || tab.creating || tab.view.is_none() {
             return;
         }
         // Enough to tell which rule fired: idle time, the tab cap, the budget or low free memory.
@@ -59,6 +59,7 @@ impl App {
     }
 
     pub(super) fn apply_policy(&mut self, memory: Option<MemoryState>) {
+        let beside = self.companion();
         let snapshots: Vec<TabSnapshot> = self
             .tabs
             .iter()
@@ -66,7 +67,7 @@ impl App {
             .map(|(i, t)| TabSnapshot {
                 id: t.id,
                 residency: t.residency(),
-                active: i == self.active,
+                active: i == self.active || beside == Some(i),
                 pinned: t.pinned,
                 unsaved: t.unsaved,
                 // Muting is how the user says the sound may go.

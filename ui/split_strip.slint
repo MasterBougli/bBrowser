@@ -1,0 +1,37 @@
+// The strip between two pages side by side: it is dragged to share the width, and a line over the
+// active page tells which one the address bar is about.
+
+import { Theme } from "theme.slint";
+
+export component SplitStrip inherits Rectangle {
+    in property <bool> active-left;
+    in-out property <float> fraction: 0.5;
+    callback moved();
+
+    property <length> middle: root.width * root.fraction;
+
+    Rectangle {
+        x: root.active-left ? 0px : root.middle + 3px;
+        y: 0px;
+        width: root.active-left ? root.middle - 3px : root.width - root.middle - 3px;
+        height: 2px;
+        background: Theme.accent;
+    }
+
+    Rectangle {
+        x: root.middle - 3px;
+        y: 0px;
+        width: 6px;
+        height: root.height;
+        background: touch.has-hover || touch.pressed ? Theme.accent : Theme.border;
+        touch := TouchArea {
+            mouse-cursor: col-resize;
+            moved => {
+                if (self.pressed) {
+                    root.fraction = clamp(root.fraction + (self.mouse-x - self.pressed-x) / max(1px, root.width), 0.2, 0.8);
+                    root.moved();
+                }
+            }
+        }
+    }
+}

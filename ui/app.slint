@@ -11,8 +11,10 @@ import { ExtensionsPage } from "pages/extensions.slint";
 import { HistoryPage } from "pages/history.slint";
 import { ImportPage } from "pages/import.slint";
 import { NewTabPage } from "pages/new_tab.slint";
+import { HttpWarningPage } from "pages/http_warning.slint";
 import { PasswordsPage } from "pages/passwords.slint";
 import { SettingsPage } from "pages/settings.slint";
+import { SplitStrip } from "split_strip.slint";
 import { SuggestionRow } from "suggestion_row.slint";
 import { TabItem } from "tab_item.slint";
 import { Theme } from "theme.slint";
@@ -80,6 +82,14 @@ export component AppWindow inherits Window {
     in property <string> opera-name;
     in property <string> opera-message;
     in property <[PasswordData]> password-items;
+    in property <bool> leaks-checking;
+    in property <string> leaks-status;
+    // The site without https the active tab warns about; empty when there is nothing to warn about.
+    in property <string> http-warning;
+    // Two pages side by side: whether they are, which one is active, and the left one's share.
+    in property <bool> split-shown;
+    in property <bool> split-active-left;
+    in-out property <float> split-fraction: 0.5;
     // Why the passwords page has nothing to list ("" when it simply has no saved logins).
     in property <string> passwords-message;
 
@@ -132,6 +142,11 @@ export component AppWindow inherits Window {
     // Right-click on the omnibox; Rust shows a native edit menu (a Slint one would sink under
     // the WebView) and answers through address-action().
     callback address-menu();
+    // The icon left of the address was clicked: where its menu goes.
+    callback site-menu(length, length);
+    callback open-over-http();
+    callback leave-http-warning();
+    callback check-leaks();
     callback navigate(string);
     callback open-url(string);
     callback open-url-new-tab(string);
@@ -940,6 +955,24 @@ export component AppWindow inherits Window {
                             changed absolute-position => {
                                 root.content-geometry-changed();
                             }
+
+                            if root.split-shown && !root.fullscreen: SplitStrip {
+                                active-left: root.split-active-left;
+                                fraction <=> root.split-fraction;
+                                moved => {
+                                    root.content-geometry-changed();
+                                }
+                            }
+
+                            if root.page == Page.web && root.http-warning != "" && !root.suggestions-open: HttpWarningPage {
+                                site: root.http-warning;
+                                go-back => {
+                                    root.leave-http-warning();
+                                }
+                                open => {
+                                    root.open-over-http();
+                                }
+                            }
                         }
 
                         // Splitter above a bottom-docked DevTools (a thin Slint strip, never covered
@@ -1092,6 +1125,11 @@ export component AppWindow inherits Window {
                         root.password-search(a);
                     }
                     passwords-message: root.passwords-message;
+                    leaks-checking: root.leaks-checking;
+                    leaks-status: root.leaks-status;
+                    check-leaks => {
+                        root.check-leaks();
+                    }
                     toggle-password(a) => {
                         root.toggle-password(a);
                     }
@@ -1271,6 +1309,12 @@ export component AppWindow inherits Window {
                             height: 24px;
                             border-radius: 12px;
                             background: root.site-kind != "" && !root.suggestions-open && !address-input.has-focus ? Theme.surface : transparent;
+                            if root.site-kind != "" && !root.suggestions-open: TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.site-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
+                                }
+                            }
                             HorizontalLayout {
                                 padding-left: 4px;
                                 padding-right: 4px;

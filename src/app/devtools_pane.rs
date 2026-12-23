@@ -94,7 +94,7 @@ impl App {
         }
         let Some(env) = self.env.clone() else { return };
         // DevTools gets a dummy tab id (0) — it never participates in the memory policy.
-        match result.and_then(|c| WebView::attach(c, &env, 0, None).map_err(|e| e.message().to_string())) {
+        match result.and_then(|c| WebView::attach(c, &env, 0, Rc::default(), None).map_err(|e| e.message().to_string())) {
             Ok(view) => {
                 view.add_startup_script(devtools::FRONTEND_DEFAULTS_SCRIPT, || post(Event::DevtoolsReady));
                 self.devtools_view = Some(view);

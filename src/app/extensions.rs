@@ -24,7 +24,7 @@ impl App {
         self.extension_host_creating = false;
         let Some(env) = self.env.clone() else { return };
         // Tab id 0, like DevTools: no tab, so its events go nowhere. It stays hidden and blank.
-        match result.and_then(|c| WebView::attach(c, &env, 0, None).map_err(|e| e.message().to_string())) {
+        match result.and_then(|c| WebView::attach(c, &env, 0, Rc::default(), None).map_err(|e| e.message().to_string())) {
             // Left the page meanwhile: dropping the view closes it.
             Ok(_) if self.page() != Page::Extensions && self.cookies_from.is_none() && self.import_restart_tries == 0 => {}
             Ok(host) => {

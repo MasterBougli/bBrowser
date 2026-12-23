@@ -17,6 +17,7 @@ impl App {
         let menu = vec![
             MenuItem::entry(1, if pinned { tr!("unpin_tab") } else { tr!("pin_tab") }),
             MenuItem::entry(2, tr!("duplicate_tab")),
+            MenuItem::entry(13, if self.splits_with(id) { tr!("end_split") } else { tr!("split_with_tab") }),
             MenuItem::entry(10, tr!("new_private_tab")),
             MenuItem::entry(3, tr!("reload")),
             MenuItem::entry(12, if tab.muted { tr!("unmute_tab") } else { tr!("mute_tab") }),
@@ -53,6 +54,8 @@ impl App {
                 self.refresh_status();
             }
             12 => self.toggle_mute(idx),
+            13 if idx == self.active => self.toggle_split(),
+            13 => self.toggle_split_with(idx),
             _ => {}
         }
     }

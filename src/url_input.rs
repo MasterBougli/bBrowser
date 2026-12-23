@@ -77,7 +77,7 @@ fn strip_port(host: &str) -> &str {
     }
 }
 
-fn is_local_host(host: &str) -> bool {
+pub fn is_local_host(host: &str) -> bool {
     let h = strip_port(host).to_ascii_lowercase();
     h == "localhost" || h.ends_with(".localhost") || is_ipv4(&h) || h.starts_with('[')
 }
@@ -120,6 +120,14 @@ pub fn host_of(url: &str) -> Option<String> {
     (!host.is_empty()).then(|| host.to_ascii_lowercase())
 }
 
+/// Scheme, host and port of an http(s) page: what the engine grants permissions to.
+pub fn origin_of(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+    let authority = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    (matches!(scheme, "http" | "https") && !authority.is_empty()).then(|| format!("{scheme}://{authority}").to_ascii_lowercase())
+}
+
 /// The search box's placeholder, naming the engine `search_url` points at like Chrome's
 /// "搜尋 Google 或輸入網址". An engine we don't know by name is left unnamed.
 pub fn search_hint(search_url: &str) -> String {
@@ -160,6 +168,14 @@ mod tests {
         assert_eq!(url("  http://x.y  "), "http://x.y");
         assert_eq!(url("about:blank"), "about:blank");
         assert_eq!(url("file:///C:/tmp/a.html"), "file:///C:/tmp/a.html");
+    }
+
+    #[test]
+    fn origin_is_scheme_host_and_port() {
+        assert_eq!(origin_of("https://me@A.fr:8443/p?q").as_deref(), Some("https://a.fr:8443"));
+        assert_eq!(origin_of("http://a.fr").as_deref(), Some("http://a.fr"));
+        assert_eq!(origin_of("bbrowser://settings"), None);
+        assert_eq!(origin_of("about:blank"), None);
     }
 
     #[test]

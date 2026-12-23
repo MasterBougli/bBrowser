@@ -41,10 +41,12 @@ slint = { version = "1.18", default-features = false, features = [
 raw-window-handle = "0.6"
 webview2-com = "0.39"
 windows-core = "0.62"
+windows-future = "0.3"
 png = "0.17"
 # Slint already builds this version with these features; it draws the native menus' icons.
 resvg = { version = "0.48", default-features = false }
 windows = { version = "0.62", features = [
+    "Security_Credentials_UI",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Globalization",
@@ -60,6 +62,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_System_WinRT",
     "Win32_UI_Controls_Dialogs",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",

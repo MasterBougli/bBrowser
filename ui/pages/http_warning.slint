@@ -1,0 +1,80 @@
+// Shown in place of a page whose site has no https, until the user says whether to open it.
+
+import { T } from "text.slint";
+import { PillButton } from "../controls.slint";
+import { Icons } from "../icons.slint";
+import { Theme } from "../theme.slint";
+
+export component HttpWarningPage inherits Rectangle {
+    in property <string> site;
+    callback go-back();
+    callback open();
+
+    background: Theme.page;
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: min(480px, root.width - 48px);
+                spacing: 16px;
+
+                HorizontalLayout {
+                    alignment: start;
+                    Path {
+                        width: 40px;
+                        height: 40px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: Icons.warning;
+                        stroke: Theme.accent;
+                        stroke-width: 1.5px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                    }
+                }
+
+                Text {
+                    text: T.no-https-title;
+                    font-size: 22px;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: root.site;
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: T.no-https-explained;
+                    color: Theme.dim;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    PillButton {
+                        text: T.no-https-back;
+                        primary: true;
+                        clicked => {
+                            root.go-back();
+                        }
+                    }
+
+                    PillButton {
+                        text: T.no-https-open;
+                        clicked => {
+                            root.open();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

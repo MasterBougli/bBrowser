@@ -80,11 +80,31 @@ pub struct Config {
     pub close_to_tray: bool,
     /// Tell when a download ends while another window is in front.
     pub notifications: bool,
+    /// Which defaults this file was last brought up to date with.
+    #[serde(default)]
+    pub version: u32,
+    /// Lower the quality of a YouTube video while it plays in the small window.
+    pub pip_lower_quality: bool,
+    /// Ask for http pages over https first, and warn before opening one that has none.
+    pub https_first: bool,
+    /// Take the trackers out of addresses.
+    pub clean_links: bool,
+    /// Refuse the notifications sites ask for, without asking the user.
+    pub refuse_notifications: bool,
+    /// Windows Hello before a saved password is shown or copied.
+    pub hello: bool,
+    /// Look now and then whether a saved password has leaked.
+    pub watch_leaks: bool,
+    /// Darken the sites that have no dark look.
+    pub force_dark: bool,
     /// Picture-in-picture with the site's whole player rather than the picture alone.
     pub pip_full: bool,
     pub pip_place: Option<crate::pip_window::Place>,
     pub youtube: crate::youtube::YouTube,
 }
+
+/// Goes up when `updated` has something new to bring up to date.
+const VERSION: u32 = 1;
 
 impl Default for Config {
     fn default() -> Self {
@@ -92,7 +112,7 @@ impl Default for Config {
             search_url: "https://www.google.com/search?q={}".into(),
             max_live_tabs: 5,
             suspend_after_secs: 30,
-            discard_after_mins: 15,
+            discard_after_mins: 5,
             memory_budget_mb: 1000,
             discard_grace_mins: 5,
             low_memory_free_mb: 500,
@@ -115,6 +135,14 @@ impl Default for Config {
             tray_icon: true,
             close_to_tray: false,
             notifications: true,
+            version: VERSION,
+            pip_lower_quality: true,
+            https_first: true,
+            clean_links: true,
+            refuse_notifications: false,
+            hello: true,
+            watch_leaks: true,
+            force_dark: false,
             pip_full: true,
             pip_place: None,
             youtube: Default::default(),
@@ -128,7 +156,7 @@ impl Config {
     pub fn load(path: &Path) -> Result<Self, String> {
         match std::fs::read_to_string(path) {
             Ok(text) => toml::from_str::<Config>(&text)
-                .map(Config::sanitized)
+                .map(|cfg| cfg.updated().sanitized())
                 .map_err(|e| tr!("invalid_config_toml_default_values", e = e)),
             Err(_) => {
                 let cfg = Config::default();
@@ -141,6 +169,16 @@ impl Config {
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
         crate::paths::write_atomic(path, text.as_bytes())
+    }
+
+    /// Every setting is written to the file, so a better default only reaches the people who already
+    /// have one here: where they still have the old default.
+    fn updated(mut self) -> Self {
+        if self.version < 1 && self.discard_after_mins == 15 {
+            self.discard_after_mins = 5;
+        }
+        self.version = VERSION;
+        self
     }
 
     pub fn sanitized(mut self) -> Self {
@@ -225,6 +263,14 @@ mod tests {
         let cfg: Config = toml::from_str("max_live_tabs = 3").unwrap();
         assert_eq!(cfg.max_live_tabs, 3);
         assert_eq!(cfg.memory_budget_mb, Config::default().memory_budget_mb);
+    }
+
+    #[test]
+    fn an_old_default_is_replaced_once_and_a_choice_kept() {
+        let mins = |text: &str| toml::from_str::<Config>(text).unwrap().updated().discard_after_mins;
+        assert_eq!(mins("discard_after_mins = 15"), 5);
+        assert_eq!(mins("discard_after_mins = 30"), 30);
+        assert_eq!(mins("discard_after_mins = 15\nversion = 1"), 15);
     }
 
     #[test]

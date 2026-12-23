@@ -4,20 +4,30 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 mod adblock;
+mod clean_links;
 mod config;
 mod crx;
 mod devtools;
 mod engine_exit;
+mod engine_prefs;
 #[cfg(windows)]
 mod filters;
 #[cfg(windows)]
+mod guard;
+#[cfg(windows)]
+mod hello;
+#[cfg(windows)]
+mod leaks;
+#[cfg(windows)]
 mod pip_window;
+mod https_first;
 mod i18n;
 mod import;
 mod logging;
 mod mcp;
 mod paths;
 mod shortcuts;
+mod site_rules;
 mod storage;
 mod tabs;
 mod update;
@@ -34,6 +44,8 @@ mod memory;
 mod net;
 #[cfg(windows)]
 mod platform;
+#[cfg(windows)]
+mod signature;
 #[cfg(windows)]
 mod webview;
 #[cfg(windows)]

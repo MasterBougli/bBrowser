@@ -21,6 +21,8 @@ pub struct Available {
     pub exe_url: Option<String>,
     /// What GitHub says the SHA-256 of that file is, in lowercase hexadecimal.
     pub sha256: Option<String>,
+    /// Where its signature is, once the author has made it.
+    pub signature_url: Option<String>,
 }
 
 /// Splits "v1.2.3" into numbers, ignoring anything that is not a number.
@@ -61,17 +63,18 @@ pub fn parse_release(json: &str, current: &str) -> Option<Available> {
     if !is_newer(&version, current) {
         return None;
     }
-    let exe = value.get("assets").and_then(serde_json::Value::as_array).into_iter().flatten().find(|asset| {
-        asset
-            .get("name")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|name| name.eq_ignore_ascii_case("bBrowser.exe"))
-    });
+    let asset = |wanted: &str| {
+        value.get("assets").and_then(serde_json::Value::as_array).into_iter().flatten().find(|asset| {
+            asset.get("name").and_then(serde_json::Value::as_str).is_some_and(|name| name.eq_ignore_ascii_case(wanted))
+        })
+    };
+    let (exe, signature) = (asset("bBrowser.exe"), asset("bBrowser.exe.sig"));
     let text = |key: &str| exe.and_then(|asset| asset.get(key)).and_then(serde_json::Value::as_str);
     Some(Available {
         version,
         exe_url: text("browser_download_url").map(str::to_string),
         sha256: text("digest").and_then(|d| d.strip_prefix("sha256:")).map(str::to_ascii_lowercase),
+        signature_url: signature.and_then(|s| s.get("browser_download_url")).and_then(serde_json::Value::as_str).map(str::to_string),
     })
 }
 
@@ -140,6 +143,12 @@ pub fn apply_staged(data_dir: &Path, exe: &Path) -> Applied {
     }
 }
 
+/// Whether the author has yet to sign this version, which takes a moment after it is published.
+#[cfg(windows)]
+pub fn waits_for_signature(release: &Available) -> bool {
+    crate::signature::is_required() && release.signature_url.is_none()
+}
+
 /// Downloads `release` into the staging slot. Windows-only: it needs WinHTTP.
 #[cfg(windows)]
 pub fn download(release: &Available, data_dir: &Path) -> Result<(), String> {
@@ -152,6 +161,14 @@ pub fn download(release: &Available, data_dir: &Path) -> Result<(), String> {
     if release.sha256.as_ref().is_some_and(|expected| sha256(&bytes).as_ref() != Some(expected)) {
         return Err(tr!("downloaded_file_damaged").into());
     }
+    if crate::signature::is_required() {
+        let signature = release.signature_url.as_deref().ok_or(tr!("update_not_signed")).map_err(str::to_string)?;
+        let signature = crate::net::get(signature, "application/octet-stream", 4096)?;
+        let print = sha256(&bytes).unwrap_or_default();
+        if !crate::signature::is_valid(&release.version, &print, &String::from_utf8_lossy(&signature)) {
+            return Err(tr!("update_badly_signed").into());
+        }
+    }
     let staged = staged_exe(data_dir);
     if let Some(parent) = staged.parent() {
         std::fs::create_dir_all(parent).map_err(|e| tr!("cannot_create_update_folder", e = e))?;
@@ -161,7 +178,7 @@ pub fn download(release: &Available, data_dir: &Path) -> Result<(), String> {
 
 /// In lowercase hexadecimal; `None` if Windows cannot compute it.
 #[cfg(windows)]
-fn sha256(bytes: &[u8]) -> Option<String> {
+pub fn sha256(bytes: &[u8]) -> Option<String> {
     use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
     let mut hash = [0u8; 32];
     unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, bytes, &mut hash) }.is_ok().then(|| hash.iter().map(|b| format!("{b:02x}")).collect())
@@ -208,7 +225,7 @@ mod tests {
     #[test]
     fn picks_the_exe_asset_of_a_newer_release() {
         let found = parse_release(RELEASE, "0.1.0").unwrap();
-        assert_eq!(found, Available { version: "v0.3.0".into(), exe_url: Some("https://x/exe".into()), sha256: Some("ab12".into()) });
+        assert_eq!(found, Available { version: "v0.3.0".into(), exe_url: Some("https://x/exe".into()), sha256: Some("ab12".into()), signature_url: None });
     }
 
     #[test]
@@ -222,7 +239,7 @@ mod tests {
         let draft = RELEASE.replace("\"draft\": false", "\"draft\": true");
         assert!(parse_release(&draft, "0.1.0").is_none());
         let zip_only = r#"{"tag_name":"v9.0.0","assets":[{"name":"x.zip","browser_download_url":"https://x/zip"}]}"#;
-        assert_eq!(parse_release(zip_only, "0.1.0"), Some(Available { version: "v9.0.0".into(), exe_url: None, sha256: None }));
+        assert_eq!(parse_release(zip_only, "0.1.0"), Some(Available { version: "v9.0.0".into(), exe_url: None, sha256: None, signature_url: None }));
         assert!(parse_release("not json", "0.1.0").is_none());
     }
 
