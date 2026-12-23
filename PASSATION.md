@@ -97,7 +97,7 @@ Vidmoly, VOE et les autres lecteurs d'Anime-Sama sont la page d'un autre site da
 
 Une version téléchargée arrêtait toute recherche jusqu'au redémarrage. Maintenant le bouton reste, et la recherche des 6 heures continue : une version plus récente remplace celle qui attend, et un téléchargement raté la laisse en place. Essai : `tools/essais/fonctions/maj-suivante.mjs` (version debug).
 
-### Ajouté après la 0.3.2 : garder un onglet toujours actif
+### Publié dans la 0.3.3 : garder un onglet toujours actif
 
 Clic droit sur un onglet, « Ne jamais mettre en pause ni décharger » (`src/app/kept_tabs.rs`, champ `kept`). L'onglet échappe au gel, au déchargement, aux limites de mémoire et à la fermeture près de l'horloge. Il est noté dans la session, se charge seul au démarrage une fois l'onglet affiché prêt, et revient seul après un plantage, au plus une fois par minute. Il compte dans le nombre d'onglets gardés en mémoire, comme un onglet épinglé. Sans `IntensiveWakeUpThrottling` désactivé (`src/config.rs`), le moteur ne laissait plus une page cachée travailler qu'une fois par minute après 5 minutes ; mesuré avec `LONG=1`. Essai : `tools/essais/fonctions/onglet-garde.mjs`.
 
@@ -111,7 +111,7 @@ But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La 
 
 Limite connue : quand bBrowser ne peut pas remplacer son programme (dossier protégé), il renvoie vers la page de téléchargement sans avoir contrôlé la signature.
 
-Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, **0.3.1**, puis **0.3.2** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.3`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, **0.3.1**, **0.3.2**, puis **0.3.3** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.4`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
