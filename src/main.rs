@@ -4,6 +4,7 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 mod adblock;
+mod anime_sama;
 mod clean_links;
 mod config;
 mod crx;

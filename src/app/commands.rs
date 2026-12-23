@@ -60,6 +60,7 @@ pub(super) fn wire_callbacks(ui: &AppWindow) {
     ui.on_open_release(|| ui_post(UiEvent::OpenRelease));
     ui.on_save_settings(|s| ui_post(UiEvent::SaveSettings(s)));
     ui.on_set_switch(|key, on| ui_post(UiEvent::SetSwitch(key.to_string(), on)));
+    ui.on_open_anime_news(|| ui_post(UiEvent::OpenAnimeNews));
     ui.on_dismiss_notice(|| ui_post(UiEvent::DismissNotice));
     ui.on_content_geometry_changed(|| ui_post(UiEvent::GeometryChanged));
     ui.on_toggle_devtools(|| ui_post(UiEvent::ToggleDevtools));
@@ -234,7 +235,9 @@ impl App {
             }
             UiEvent::CheckUpdate => self.check_for_update(),
             UiEvent::OpenRelease => self.open_release_page(),
+            UiEvent::OpenAnimeNews => self.open_anime_news(),
             UiEvent::DismissNotice => {
+                self.dismiss_anime_news();
                 self.ui.set_notice(SharedString::new());
                 self.ui.set_update_ready(false);
                 self.ui.set_notice_by_hand(false);

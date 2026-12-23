@@ -62,6 +62,8 @@ export component AppWindow inherits Window {
     in property <bool> update-ready;
     // The notice is about a version to install by hand, so it offers to see its page.
     in property <bool> notice-by-hand;
+    // The notice is about new episodes, so it offers to open them.
+    in-out property <bool> notice-animes;
     // "搜尋 Google 或輸入網址", or without the engine when it isn't a known one.
     in property <string> search-hint: T.search-or-enter-address;
     in property <SettingsData> settings;
@@ -194,6 +196,7 @@ export component AppWindow inherits Window {
     callback save-settings(SettingsData);
     callback set-switch(string, bool);
     callback dismiss-notice();
+    callback open-anime-news();
     callback refresh-import();
     callback import-run(bool, bool);
     callback import-passwords-csv();
@@ -860,6 +863,17 @@ export component AppWindow inherits Window {
                             primary: true;
                             clicked => {
                                 root.restart-to-update();
+                            }
+                        }
+                    }
+
+                    if root.notice-animes: VerticalLayout {
+                        alignment: center;
+                        PillButton {
+                            text: T.anime-open;
+                            primary: true;
+                            clicked => {
+                                root.open-anime-news();
                             }
                         }
                     }

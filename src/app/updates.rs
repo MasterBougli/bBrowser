@@ -89,6 +89,7 @@ impl App {
                 self.ui.set_notice(tr!("version_downloaded_restart_bbrowser_install", version = version).into());
                 self.ui.set_update_ready(true);
                 self.ui.set_notice_by_hand(false);
+                self.ui.set_notice_animes(false);
                 self.ui.set_update_by_hand(false);
                 self.ui.set_update_downloaded(version.clone().into());
                 tr!("downloaded_restart_install", version = version)
@@ -100,6 +101,7 @@ impl App {
                 if self.update_told != version {
                     self.ui.set_notice(text.clone().into());
                     self.ui.set_notice_by_hand(true);
+                    self.ui.set_notice_animes(false);
                     self.notified = Some(Notified::Release);
                     self.notify(tr!("new_bbrowser_version"), &text);
                     self.update_told = version;

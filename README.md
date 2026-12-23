@@ -18,6 +18,7 @@ L'interface est native ([Slint](https://slint.dev)) et les pages sont affichées
 - **Sélecteur d'élément** : montre une partie d'une page, elle reste masquée sur ce site.
 - **Autorisations par site** (caméra, micro, position, notifications…), derrière l'icône à gauche de l'adresse.
 - **Mode sombre forcé** sur tous les sites, si tu l'actives.
+- **Nouveaux épisodes sur Anime-Sama** : bBrowser prévient quand sort la suite d'un animé que tu as commencé, ou un nouvel animé. Rien n'est demandé au site si tu n'y vas pas.
 - **Mises à jour automatiques** depuis GitHub, avec une notification quand l'installation doit se faire à la main.
 - **Plusieurs langues** : un fichier par langue dans [`lang`](lang), modifiable avec un simple éditeur de texte.
 - **Extensions** du Chrome Web Store et des modules Edge.

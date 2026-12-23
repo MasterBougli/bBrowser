@@ -76,6 +76,15 @@ Essayé en vrai avec les scripts de `tools/essais/fonctions`, sauf mention contr
 - **Mots de passe fuités** : `src/leaks.rs`, une fois par semaine et sur demande. Seuls les 5 premiers caractères de l'empreinte partent chez Have I Been Pwned.
 - **Mises à jour signées** : voir « Signer une version ».
 
+### Ajouté après la 0.3.0 : Anime-Sama
+
+`src/anime_sama.rs` (lecture du site, tri), `src/app/anime_sama.rs` (quand et comment prévenir), essai : `tools/essais/fonctions/anime.mjs` (`VRAI=1` pour le vrai site).
+
+- **Profil** : le site le garde dans le `localStorage` de la page (`histoUrl`, `histoEp`, `vuUrl`). bBrowser le lit quand une page du site est ouverte, jamais dans un onglet privé, et garde le nécessaire dans `anime-sama.json`. Aucun compte ni mot de passe. L'historique d'Opera GX n'est pas repris : l'utilisateur se connecte sur le site, ou passe par « exporter » puis « importer » dans son profil.
+- **Vérification** : toutes les 30 minutes, une seule page, `/nouveautes/?type=episodes` (60 épisodes, environ 4 jours). Un PC éteint plus longtemps peut manquer un épisode. Rien n'est demandé tant que le profil est vide. Le premier passage ne prévient de rien.
+- **On prévient** pour un animé commencé ou marqué vu, dans la langue regardée, si l'épisode n'est pas déjà vu ; et pour l'épisode 1 de la saison 1 d'un animé inconnu, dans une langue que l'utilisateur regarde. La langue vient de l'adresse, pas du drapeau de la carte, parfois différent.
+- **Adresses** : quand le site ne répond plus, la liste officielle est relue sur `anime-sama.pw`. Cette page cite aussi les faux sites : seuls son bouton et sa liste de domaines comptent. Une adresse officielle disparue (`.fr`, `.eu`) mène à la même page sur l'adresse en service. Les autres redirigent seules, et c'est le site qui transfère le profil.
+
 ### Signer une version
 
 But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La clé ne doit donc **jamais** être sur GitHub, même en secret. Elle reste dans le magasin de clés Windows de l'utilisateur, qui confirme chaque signature. Tant que `assets/update-key.txt` est vide, rien n'est exigé.

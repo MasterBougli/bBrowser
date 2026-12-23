@@ -45,6 +45,10 @@ impl Paths {
     pub fn leaks_checked(&self) -> PathBuf {
         self.root.join("leaks-checked")
     }
+    /// The animes the user started on Anime-Sama, and what was already told of them.
+    pub fn anime_sama(&self) -> PathBuf {
+        self.root.join("anime-sama.json")
+    }
     /// The ad blocker's compiled lists.
     pub fn filters(&self) -> PathBuf {
         self.root.join("filters")

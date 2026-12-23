@@ -69,6 +69,7 @@ impl App {
                     self.ui.set_notice(tr!("leaked_passwords_notice", count = count).into());
                     self.ui.set_update_ready(false);
                     self.ui.set_notice_by_hand(false);
+                    self.ui.set_notice_animes(false);
                 }
                 if count == 0 { tr!("no_leaked_password", checked = report.checked) } else { tr!("leaked_passwords", count = count, checked = report.checked) }
             }

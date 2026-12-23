@@ -41,6 +41,7 @@ impl App {
         self.update_if_due();
         self.give_up_on_https();
         self.watch_leaks_if_due();
+        self.watch_animes_if_due();
         self.drop_orphan_pip_window(None);
         self.hurry_ending_engine();
         if let Some(hwnd) = self.hwnd {

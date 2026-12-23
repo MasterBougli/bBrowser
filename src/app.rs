@@ -36,6 +36,7 @@ use crate::{crx, devtools, mcp, update, win};
 use bbrowser_ui::*;
 
 mod address_bar;
+mod anime_sama;
 mod bookmarks;
 mod commands;
 mod dark_pages;
@@ -162,6 +163,9 @@ pub enum Event {
     /// Windows Hello answered.
     Hello { what: hello::Guarded, answer: crate::hello::Answer },
     LeaksChecked { by_user: bool, result: Result<leaks::LeakReport, String> },
+    /// The profile a page of Anime-Sama holds, as JSON.
+    AnimeProfile(String),
+    AnimesChecked(Result<crate::anime_sama::Listing, String>),
     Tray(crate::tray::TrayEvent),
     FiltersUpdated(Result<(), String>),
     PipViewCreated { result: Result<ICoreWebView2Controller, String>, request: NewWindowRequest },
@@ -190,6 +194,8 @@ enum Notified {
     Download(PathBuf),
     /// A version to install by hand.
     Release,
+    /// New episodes on Anime-Sama.
+    Animes,
 }
 
 #[derive(Debug)]
@@ -247,6 +253,7 @@ pub enum UiEvent {
     SaveSettings(SettingsData),
     SetSwitch(String, bool),
     DismissNotice,
+    OpenAnimeNews,
     GeometryChanged,
     TabContextMenu(usize),
     /// The tab's speaker icon was clicked.
@@ -647,6 +654,7 @@ struct App {
     password_query: String,
     /// Until then, passwords are shown without asking Windows Hello again.
     hello_until_ms: u64,
+    animes: anime_sama::AnimeWatch,
     leaks_checking: bool,
     leaks_due_ms: u64,
     /// How often each login's password was found in leaks, as of the last check.

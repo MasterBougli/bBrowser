@@ -26,6 +26,7 @@ impl App {
                             win::shell_open(folder);
                         }
                     }
+                    Some(Notified::Animes) => self.open_anime_news(),
                     Some(Notified::Release) => self.open_release_page(),
                     None => {}
                 }

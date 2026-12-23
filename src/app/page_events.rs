@@ -78,11 +78,17 @@ impl App {
             EngineEvent::NavigationCompleted(error) => {
                 self.drop_orphan_pip_window(Some(id));
                 if let Some(error) = &error {
+                    if self.follow_anime_site(idx, error) {
+                        return;
+                    }
                     self.on_page_failed(idx, error);
                 }
                 match error {
                     Some(error) => log!("tab {id}: page failed to load ({}): {error}", self.tabs[idx].site()),
-                    None => debug!("tab {id}: page loaded ({})", self.tabs[idx].site()),
+                    None => {
+                        debug!("tab {id}: page loaded ({})", self.tabs[idx].site());
+                        self.on_anime_page(idx);
+                    }
                 }
                 self.tabs[idx].loading = false;
                 self.refresh_tabs();

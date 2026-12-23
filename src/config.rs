@@ -78,7 +78,7 @@ pub struct Config {
     pub tray_icon: bool,
     /// The close button leaves bBrowser running behind that icon.
     pub close_to_tray: bool,
-    /// Tell when a download ends while another window is in front.
+    /// Tell about downloads that end, new episodes and the like while another window is in front.
     pub notifications: bool,
     /// Which defaults this file was last brought up to date with.
     #[serde(default)]
@@ -95,6 +95,8 @@ pub struct Config {
     pub hello: bool,
     /// Look now and then whether a saved password has leaked.
     pub watch_leaks: bool,
+    /// Tell about the new episodes of the animes started on Anime-Sama, and about new animes.
+    pub watch_animes: bool,
     /// Darken the sites that have no dark look.
     pub force_dark: bool,
     /// Picture-in-picture with the site's whole player rather than the picture alone.
@@ -142,6 +144,7 @@ impl Default for Config {
             refuse_notifications: false,
             hello: true,
             watch_leaks: true,
+            watch_animes: true,
             force_dark: false,
             pip_full: true,
             pip_place: None,

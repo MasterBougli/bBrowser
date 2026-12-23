@@ -16,6 +16,7 @@ impl App {
                     ("tray".into(), tr!("setting_tray_icon"), self.cfg.tray_icon),
                     ("close-to-tray".into(), tr!("setting_close_to_tray"), self.cfg.close_to_tray),
                     ("notifications".into(), tr!("setting_notifications"), self.cfg.notifications),
+                    ("watch-animes".into(), tr!("setting_watch_animes"), self.cfg.watch_animes),
                 ],
             ),
             (
@@ -63,6 +64,7 @@ impl App {
             "refuse-notifications" => self.cfg.refuse_notifications = on,
             "hello" if !on => return self.after_hello(hello::Guarded::StopAsking),
             "hello" => self.cfg.hello = true,
+            "watch-animes" => self.cfg.watch_animes = on,
             "watch-leaks" => self.cfg.watch_leaks = on,
             "force-dark" => {
                 self.cfg.force_dark = on;

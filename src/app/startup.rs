@@ -44,6 +44,7 @@ impl App {
             .unwrap_or_default();
 
         let favicons = FaviconCache::new(paths.root.join("favicons"));
+        let animes = anime_sama::AnimeWatch::load(&paths);
         let mut app = Self {
             blocklist: Rc::new(Blocklist::load(&paths.blocklist())),
             filters: Rc::new(crate::filters::Filters::load(&paths.filters())),
@@ -100,6 +101,7 @@ impl App {
             password_key: None,
             password_query: String::new(),
             hello_until_ms: 0,
+            animes,
             leaks_checking: false,
             leaks_due_ms: 0,
             leaked_logins: HashMap::new(),
@@ -198,6 +200,8 @@ impl App {
             Event::SiteMenu { tab, x, y, permissions } => self.site_menu(tab, x, y, &permissions),
             Event::ElementPicked { tab, host, selector } => self.on_element_picked(tab, &host, selector),
             Event::Hello { what, answer } => self.on_hello(what, answer),
+            Event::AnimeProfile(json) => self.on_anime_profile(&json),
+            Event::AnimesChecked(result) => self.on_animes_checked(result),
             Event::LeaksChecked { by_user, result } => self.on_leaks_checked(by_user, result),
             Event::Tray(event) => self.on_tray(event),
             Event::FiltersUpdated(result) => self.on_filters_updated(result),
