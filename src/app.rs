@@ -401,18 +401,24 @@ pub fn run() {
 
     tick.stop();
     let mut restart = false;
+    let mut engine = None;
     if let Some(mut app) = APP.with(|cell| cell.borrow_mut().take()) {
+        engine = app.closing_engine();
         app.shutdown();
         restart = app.restart;
     }
     platform::destroy_singleton_window();
     log!("bBrowser exited");
+    // From here on, bBrowser can be opened again: the next one must find the mutex free, as above.
+    drop(instance);
     if restart {
-        // The new process installs the staged update. It must find the mutex free, as above.
-        drop(instance);
+        // The new process installs the staged update.
         if let Err(e) = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).spawn()) {
             log!("cannot restart: {e}");
         }
+    }
+    if let Some(engine) = engine {
+        engine.see_out(win::handle_waiting_messages);
     }
 }
 

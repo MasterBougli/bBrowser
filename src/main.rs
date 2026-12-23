@@ -7,6 +7,7 @@ mod adblock;
 mod config;
 mod crx;
 mod devtools;
+mod engine_exit;
 #[cfg(windows)]
 mod filters;
 #[cfg(windows)]

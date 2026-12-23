@@ -53,11 +53,12 @@ Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 - **Mises à jour** : `src/update.rs` et `src/app/updates.rs`. Recherche au démarrage puis toutes les 6 heures, installation au redémarrage. Si c'est impossible, notification Windows et bandeau avec un bouton vers la page de téléchargement, une fois par version. Activé par défaut ; un `config.toml` plus ancien garde `auto_update = false`.
 - **Scripts absents de certaines pages** : une page ouverte sans attendre que ses scripts soient enregistrés venait parfois sans eux (2 fois sur 20), donc avec de l'AV1, des pubs YouTube et les éléments masqués. Elle attend maintenant l'événement `ViewReady` : 40 fois sur 40.
 - **Page absente après un plantage** : si bBrowser redémarre juste après un arrêt brutal, l'ancien moteur tient encore le profil et WebView2 répond « occupé » (0x800700AA). Réessayer avec le même environnement WebView2 ne sert à rien, il reste cassé même quand plus aucun moteur ne tourne : `on_engine_busy` dans `src/app/startup.rs` en crée un neuf. Présent dans la 0.2.0, corrigé après.
+- **Page lente quand on rouvre bBrowser aussitôt** : WebView2 attend que l'ancien moteur soit fini. Son travail prend 1 à 3 secondes, mais le dernier fil de chacun de ses processus est en priorité 4 (arrière-plan) et passait après tout le reste sur un PC saturé, jusqu'à 10 secondes. `src/engine_exit.rs` le remonte une fois le processus en train de finir, donc sans rien couper ; il faut le faire aussi pour les processus enfants, que le principal attend. Sur un PC saturé et avec le réseau séparé : 10 réouvertures lentes sur 16 avant, 1 sur 16 après. Le réseau intégré (`save_memory`) évitait déjà presque tout. bBrowser reste pour cela un instant après sa fenêtre, 20 secondes au plus. Corrigé dans la 0.2.2.
 - **PiP du moteur saccadé quand le processeur est saturé** (réglage `pip_full = false`) : une page cachée passait après les autres programmes. Réglé par `--disable-renderer-backgrounding`.
 - **Vraie mise à jour** : une copie 0.1.0 a trouvé la 0.2.0 sur GitHub et l'a installée, avec la bonne empreinte.
 - **Notifications Windows** : vues en vrai.
 
-Versions publiées : **0.2.0**, puis **0.2.1**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, puis **0.2.2**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
@@ -89,6 +90,7 @@ La première ligne de chaque fichier dit ce qu'il fait. Lire cette ligne avant d
 | L'anti-pub | `src/filters.rs`, `src/app/filter_lists.rs`, `src/adblock.rs`, `assets/filters/` |
 | YouTube | `src/youtube.rs`, `assets/youtube/` |
 | Le PiP | `src/app/pip.rs`, `src/pip_window.rs`, `assets/pip/toggle.js` |
+| La fin du moteur à la fermeture | `src/engine_exit.rs` |
 | Les mises à jour | `src/update.rs`, `src/app/updates.rs` |
 | L'icône et les notifications | `src/tray.rs`, `src/app/tray_icon.rs` |
 | L'import | `src/import/`, `src/app/import_opera.rs`, `src/app/import_page.rs` |
@@ -141,6 +143,7 @@ node tools/essais/mesure.mjs "actuel=S:35"
 - `media.mjs` donne le décodeur vidéo, `total.mjs` le détail de la mémoire.
 - `pip.mjs` vérifie le PiP, fenêtre recouverte puis réduite. `MODE=moteur` et `MODE=icone` font les deux autres cas.
 - `detail.mjs` montre ce qui remplit la mémoire de chaque processus d'une copie ouverte avec `mesure.mjs --garde`.
+- `rouvre.ps1 -Exe <copie> -Dir <dossier>` ferme normalement, rouvre aussitôt et mesure le temps jusqu'à la page. À faire avec un processeur saturé, sinon le défaut ne se voit pas.
 - `relance.ps1 -Exe <copie> -Dir <dossier> -How force -Rounds 12` arrête et redémarre aussitôt, puis compte les pages absentes.
 - `decodage.mjs` change de décodeur dans les deux sens avec les boutons des paramètres.
 - `maj.mjs` essaie les mises à jour avec un faux GitHub local ; il lui faut une version debug dans `EXE`. `NOTIF=1` garde une image de la notification.

@@ -1,6 +1,7 @@
 //! Starting and stopping: the native window, WebView2's environment, saving and the session.
 
 use super::*;
+use crate::engine_exit::ClosingEngine;
 
 impl App {
     pub(super) fn new(ui: AppWindow, paths: Paths, launch_url: Option<String>) -> Self {
@@ -289,8 +290,17 @@ impl App {
         self.extension_host_creating = false;
     }
 
+    /// The engine as long as it runs, to see it out once the pages are closed.
+    pub(super) fn closing_engine(&self) -> Option<ClosingEngine> {
+        ClosingEngine::open(&webview::process_ids(self.env.as_ref()?))
+    }
+
     pub(super) fn shutdown(&mut self) {
         crate::tray::hide();
+        // The process stays a moment longer than the window.
+        if let Some(hwnd) = self.hwnd {
+            win::hide(hwnd);
+        }
         self.save_all();
         // Dropping the WebViews closes their controllers.
         self.devtools_view = None;

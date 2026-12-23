@@ -346,3 +346,22 @@ pub fn set_shown(hwnd: HWND, shown: bool) {
 pub fn is_foreground(hwnd: HWND) -> bool {
     unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() == hwnd }
 }
+
+/// Takes a window off the screen at once.
+pub fn hide(hwnd: HWND) {
+    unsafe {
+        let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(hwnd, windows::Win32::UI::WindowsAndMessaging::SW_HIDE);
+    }
+}
+
+/// Answers the messages waiting for this thread's windows, once the event loop has ended.
+pub fn handle_waiting_messages() {
+    use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE};
+    let mut msg = MSG::default();
+    unsafe {
+        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}

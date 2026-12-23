@@ -348,6 +348,27 @@ pub fn browser_version(env: &ICoreWebView2Environment) -> String {
     }
 }
 
+/// The engine's processes, the main one first: it has to end before another engine can use the profile.
+pub fn process_ids(env: &ICoreWebView2Environment) -> Vec<u32> {
+    let mut ids = Vec::new();
+    unsafe {
+        let Some(infos) = env.cast::<ICoreWebView2Environment8>().ok().and_then(|env| env.GetProcessInfos().ok()) else {
+            return ids;
+        };
+        let mut count = 0;
+        let _ = infos.Count(&mut count);
+        for info in (0..count).filter_map(|i| infos.GetValueAtIndex(i).ok()) {
+            let (mut kind, mut id) = (COREWEBVIEW2_PROCESS_KIND::default(), 0);
+            if info.Kind(&mut kind).is_err() || info.ProcessId(&mut id).is_err() {
+                continue;
+            }
+            let at = if kind == COREWEBVIEW2_PROCESS_KIND_BROWSER { 0 } else { ids.len() };
+            ids.insert(at, id as u32);
+        }
+    }
+    ids
+}
+
 /// What WebView2 answers while an engine that was cut short (a crash, Task Manager) still holds the
 /// profile. The environment is of no use after that, even once the profile is free.
 const PROFILE_BUSY: HRESULT = ERROR_BUSY.to_hresult();

@@ -33,8 +33,12 @@ impl App {
         }
         log!("ending the engine: videos are now decoded by {:?}", self.cfg.video_decoding);
         self.ending_engine = Some(EndingEngine { _env: env, since_ms: self.now_ms() });
+        let engine = self.closing_engine();
         self.close_devtools();
         self.forget_engine();
+        if let Some(engine) = engine {
+            std::thread::spawn(move || engine.see_out(|| {}));
+        }
         self.drop_orphan_pip_window(None);
         self.refresh_tabs();
         chosen
