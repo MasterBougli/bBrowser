@@ -59,7 +59,7 @@ Essayé sur un second PC (Quadro RTX 6000, qui ne décode pas l'AV1 non plus).
 - **Vraie mise à jour** : une copie 0.1.0 a trouvé la 0.2.0 sur GitHub et l'a installée, avec la bonne empreinte.
 - **Notifications Windows** : vues en vrai.
 
-### Ajouté le 23 décembre 2026, après la 0.2.3
+### Ajouté le 23 décembre 2026, publié dans la 0.3.0
 
 Essayé en vrai avec les scripts de `tools/essais/fonctions`, sauf mention contraire.
 
@@ -86,7 +86,7 @@ But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La 
 
 Limite connue : quand bBrowser ne peut pas remplacer son programme (dossier protégé), il renvoie vers la page de téléchargement sans avoir contrôlé la signature.
 
-Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, puis **0.2.3**. Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.0`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, puis **0.3.0** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.1`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
