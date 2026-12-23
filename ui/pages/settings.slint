@@ -502,27 +502,30 @@ export component SettingsPage inherits Rectangle {
                         Divider { }
 
                         SettingRow {
-                            label: T.current-version + root.app-version;
+                            label: T.current-version + " " + root.app-version;
                             sub: root.update-status;
-                            if root.update-by-hand: PillButton {
-                                text: T.see-new-version;
-                                primary: true;
-                                clicked => {
-                                    root.open-release();
+                            HorizontalLayout {
+                                spacing: 8px;
+                                if root.update-by-hand: PillButton {
+                                    text: T.see-new-version;
+                                    primary: true;
+                                    clicked => {
+                                        root.open-release();
+                                    }
                                 }
-                            }
-                            if root.update-downloaded == "": PillButton {
-                                text: root.update-checking ? T.checking : T.check-for-updates;
-                                enabled: !root.update-checking;
-                                clicked => {
-                                    root.check-update();
+                                PillButton {
+                                    text: root.update-checking ? T.checking : T.check-for-updates;
+                                    enabled: !root.update-checking;
+                                    clicked => {
+                                        root.check-update();
+                                    }
                                 }
-                            }
-                            if root.update-downloaded != "": PillButton {
-                                text: T.restart-now;
-                                primary: true;
-                                clicked => {
-                                    root.restart-to-update();
+                                if root.update-downloaded != "": PillButton {
+                                    text: T.restart-now;
+                                    primary: true;
+                                    clicked => {
+                                        root.restart-to-update();
+                                    }
                                 }
                             }
                         }

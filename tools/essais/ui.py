@@ -18,6 +18,8 @@ elif a[1]=='shot': shot(int(a[2]),a[3],tuple(map(int,a[4:8])) if len(a)>7 else N
 elif a[1]=='click':
     h,x,y=int(a[2]),int(a[3]),int(a[4]); l=(y<<16)|(x&0xffff)
     for m,p in ((0x200,0),(0x201,1),(0x202,0)): u.PostMessageW(W.HWND(h),m,p,l)
+elif a[1]=='wheel': # wheel <hwnd> <x> <y> <crans> : vers le bas si négatif
+    h,x,y,n=map(int,a[2:6]); u.PostMessageW(W.HWND(h),0x200,0,(y<<16)|x); u.PostMessageW(W.HWND(h),0x20A,((n*120)&0xffff)<<16,(y<<16)|x)
 elif a[1]=='close': u.PostMessageW(W.HWND(int(a[2])),0x10,0,0)
 elif a[1]=='grab': # ce que l'écran montre à l'endroit de cette fenêtre (seulement si elle est au premier plan permanent)
     from PIL import ImageGrab

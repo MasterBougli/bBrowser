@@ -8,10 +8,11 @@ const CHECK_EVERY_MS: u64 = 6 * 3600 * 1000;
 /// How soon to try again when GitHub could not be reached, as on a PC that has just started.
 const RETRY_MS: u64 = 30 * 60 * 1000;
 
-/// Finds and downloads a newer version, telling how it goes. `blocked` is why the last one could not
+/// Finds and downloads a version newer than the running one, or than the one already waiting for a
+/// restart (`waiting`), which it then replaces. `report` is told how it goes. `blocked` is why the last one could not
 /// be installed: then nothing is downloaded, as it would only fail again.
-fn update_from_github(root: &Path, blocked: Option<String>, report: impl Fn(UpdateStep)) {
-    let release = match update::check(env!("CARGO_PKG_VERSION")) {
+fn update_from_github(root: &Path, waiting: Option<&str>, blocked: Option<String>, report: impl Fn(UpdateStep)) {
+    let release = match update::check(waiting.unwrap_or(env!("CARGO_PKG_VERSION"))) {
         Ok(Some(release)) => release,
         Ok(None) => {
             log!("no update available");
@@ -46,6 +47,11 @@ fn update_from_github(root: &Path, blocked: Option<String>, report: impl Fn(Upda
             log!("update {version} REFUSED: its signature is wrong");
             report(UpdateStep::Failed(reason));
         }
+        // The one already waiting can still be installed, and this one be tried again later.
+        Err(reason) if waiting.is_some() => {
+            log!("update {version} not downloaded, keeping the one that waits: {reason}");
+            report(UpdateStep::Failed(reason));
+        }
         Err(reason) => {
             log!("update {version} has to be installed by hand: {reason}");
             report(UpdateStep::ByHand { version, reason });
@@ -63,8 +69,7 @@ impl App {
 
     /// Looks for a newer release in the background and stages it for the next start.
     pub(super) fn check_for_update(&mut self) {
-        // One at a time; and once a build is staged, the next step is a restart, not another download.
-        if self.update_checking || !self.ui.get_update_downloaded().is_empty() {
+        if self.update_checking {
             return;
         }
         self.update_due_ms = self.now_ms() + CHECK_EVERY_MS;
@@ -72,11 +77,17 @@ impl App {
         self.ui.set_update_checking(true);
         self.ui.set_update_status(tr!("checking").into());
         let (root, blocked) = (self.paths.root.clone(), self.update_blocked.clone());
+        let waiting = self.waiting_update();
         std::thread::spawn(move || {
-            update_from_github(&root, blocked, |step| {
+            update_from_github(&root, waiting.as_deref(), blocked, |step| {
                 let _ = slint::invoke_from_event_loop(move || post(Event::Update(step)));
             });
         });
+    }
+
+    /// The version already downloaded, that a restart installs.
+    fn waiting_update(&self) -> Option<String> {
+        Some(self.ui.get_update_downloaded().to_string()).filter(|version| !version.is_empty())
     }
 
     pub(super) fn on_update(&mut self, step: UpdateStep) {
@@ -108,7 +119,10 @@ impl App {
                 }
                 format!("{text} {reason}")
             }
-            UpdateStep::UpToDate => tr!("you_have_latest_version").to_string(),
+            UpdateStep::UpToDate => match self.waiting_update() {
+                Some(version) => tr!("downloaded_is_latest", version = version),
+                None => tr!("you_have_latest_version").to_string(),
+            },
             UpdateStep::Failed(e) => {
                 self.update_due_ms = self.now_ms() + RETRY_MS;
                 e

@@ -93,6 +93,10 @@ Vidmoly, VOE et les autres lecteurs d'Anime-Sama sont la page d'un autre site da
 - La fenêtre se déplace par la bande du haut, visible quand la souris y passe. Ce déplacement n'a pas été essayé avec une vraie souris.
 - Essai : `tools/essais/fonctions/pip-cadre.mjs`, ou `VRAI=<adresse d'un épisode>` pour le vrai site.
 
+### Ajouté après la 0.3.1 : chercher encore quand une mise à jour attend
+
+Une version téléchargée arrêtait toute recherche jusqu'au redémarrage. Maintenant le bouton reste, et la recherche des 6 heures continue : une version plus récente remplace celle qui attend, et un téléchargement raté la laisse en place. Essai : `tools/essais/fonctions/maj-suivante.mjs` (version debug).
+
 ### Signer une version
 
 But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La clé ne doit donc **jamais** être sur GitHub, même en secret. Elle reste dans le magasin de clés Windows de l'utilisateur, qui confirme chaque signature. Tant que `assets/update-key.txt` est vide, rien n'est exigé.
