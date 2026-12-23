@@ -93,7 +93,7 @@ Vidmoly, VOE et les autres lecteurs d'Anime-Sama sont la page d'un autre site da
 - La fenêtre se déplace par la bande du haut, visible quand la souris y passe. Ce déplacement n'a pas été essayé avec une vraie souris.
 - Essai : `tools/essais/fonctions/pip-cadre.mjs`, ou `VRAI=<adresse d'un épisode>` pour le vrai site.
 
-### Ajouté après la 0.3.1 : chercher encore quand une mise à jour attend
+### Publié dans la 0.3.2 : chercher encore quand une mise à jour attend
 
 Une version téléchargée arrêtait toute recherche jusqu'au redémarrage. Maintenant le bouton reste, et la recherche des 6 heures continue : une version plus récente remplace celle qui attend, et un téléchargement raté la laisse en place. Essai : `tools/essais/fonctions/maj-suivante.mjs` (version debug).
 
@@ -107,7 +107,7 @@ But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La 
 
 Limite connue : quand bBrowser ne peut pas remplacer son programme (dossier protégé), il renvoie vers la page de téléchargement sans avoir contrôlé la signature.
 
-Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, puis **0.3.1** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.2`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, **0.3.1**, puis **0.3.2** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.3`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
