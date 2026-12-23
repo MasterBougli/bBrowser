@@ -72,6 +72,7 @@ impl App {
                 unsaved: t.unsaved,
                 // Muting is how the user says the sound may go.
                 audible: t.audible && !t.muted,
+                kept: t.kept,
                 last_active_ms: t.last_active_ms,
                 bytes: t.bytes,
             })

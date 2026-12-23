@@ -16,10 +16,10 @@ export async function client(url) {
   send.ev = async (expression, userGesture = false) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture }); return r.error ? `ERREUR ${JSON.stringify(r.error)}` : r.result.exceptionDetails ? 'ERREUR ' + (r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text) : r.result.result.value; };
   send.close = () => ws.close(); return send;
 }
-export async function start({ exe = process.env.EXE ?? `${R}/bbt.exe`, dir, cfg = '', urls = ['about:blank'], port, prefs, args = '', env = {}, keep = false }) {
+export async function start({ exe = process.env.EXE ?? `${R}/bbt.exe`, dir, cfg = '', urls = ['about:blank'], port, prefs, args = '', env = {}, keep = false, restore = false, tabs = [], active = 0 }) {
   const data = `${R}/${dir}/profil`; if (!keep) fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
-  fs.writeFileSync(`${data}/config.toml`, `extra_browser_args = '--remote-debugging-port=${port}${args}'\nrestore_session = false\ntray_icon = false\nauto_update = false\n${cfg}`);
-  fs.writeFileSync(`${data}/session.json`, JSON.stringify({ tabs: [], active: 0, window: { width: 1100, height: 760, maximized: false } }));
+  fs.writeFileSync(`${data}/config.toml`, `extra_browser_args = '--remote-debugging-port=${port}${args}'\nrestore_session = ${restore}\ntray_icon = false\nauto_update = false\n${cfg}`);
+  if (!keep || !restore) fs.writeFileSync(`${data}/session.json`, JSON.stringify({ tabs, active, window: { width: 1100, height: 760, maximized: false } }));
   if (prefs) { const d = `${data}/webview2/EBWebView/Default`; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/Preferences`, JSON.stringify(prefs)); }
   const app = spawn(exe, urls, { env: { ...process.env, BBROWSER_DATA: data, ...env }, stdio: 'ignore', detached: true }); app.unref();
   const move = () => { try { py(`${ICI}/fantome.py`, String(app.pid)); } catch {} };

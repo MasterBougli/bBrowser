@@ -143,6 +143,7 @@ impl App {
         for t in &session.tabs {
             let idx = app.push_tab(t.url.clone(), t.title.clone());
             app.tabs[idx].pinned = t.pinned;
+            app.tabs[idx].kept = t.kept;
         }
         // A URL from the command line opens in a fresh foreground tab.
         if let Some(url) = app.launch_url.take().and_then(|u| url_input::to_url(&u, &app.cfg.search_url)) {
@@ -371,7 +372,7 @@ impl App {
             .tabs
             .iter()
             .filter(|t| !t.private)
-            .map(|t| SessionTab { url: t.url.clone(), title: t.title.clone(), pinned: t.pinned })
+            .map(|t| SessionTab { url: t.url.clone(), title: t.title.clone(), pinned: t.pinned, kept: t.kept })
             .collect();
         let active = self.tabs.iter().take(self.active).filter(|t| !t.private).count();
         let (tabs, active) = if self.forget_session { (Vec::new(), 0) } else { (tabs, active) };

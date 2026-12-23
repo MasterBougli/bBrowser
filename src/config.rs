@@ -205,7 +205,9 @@ impl Config {
     /// Command line switches handed to the WebView2 browser process.
     pub fn browser_args(&self) -> String {
         // msWebOOUI / msPdfOOUI: Edge "mini menu" popups that make no sense in an embedded browser.
-        let mut disabled = vec!["msWebOOUI", "msPdfOOUI"];
+        // IntensiveWakeUpThrottling: after five minutes hidden, a page would only run once a minute. The
+        // tabs still running by then are those the user wants running; the others are frozen long before.
+        let mut disabled = vec!["msWebOOUI", "msPdfOOUI", "IntensiveWakeUpThrottling"];
         let mut enabled = Vec::new();
         let mut js_flags = Vec::new();
         if self.save_memory {
@@ -318,7 +320,7 @@ mod tests {
         // The engine only reads the last switch of a name.
         let extra_browser_args = "--disable-features=Mine --enable-features=Other --js-flags=--trace".into();
         let args = Config { extra_browser_args, ..Config::default() }.browser_args();
-        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,SkiaGraphite,D3D12VideoEncodeAccelerator,Mine"));
+        assert!(args.contains("--disable-features=msWebOOUI,msPdfOOUI,IntensiveWakeUpThrottling,SkiaGraphite,D3D12VideoEncodeAccelerator,Mine"));
         assert!(args.contains("--enable-features=NetworkServiceInProcess2,Other"));
         assert!(args.contains("--disable-renderer-backgrounding"));
         assert!(args.contains("--js-flags=\"--optimize-for-size --trace\""));

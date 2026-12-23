@@ -8,7 +8,7 @@ L'interface est native ([Slint](https://slint.dev)) et les pages sont affichées
 
 ## Fonctions
 
-- **Mémoire maîtrisée** : les onglets inactifs sont gelés, puis déchargés selon une limite que tu choisis. La consommation est affichée en permanence.
+- **Mémoire maîtrisée** : les onglets inactifs sont gelés, puis déchargés selon une limite que tu choisis. Un clic droit sur un onglet permet de le garder toujours actif. La consommation est affichée en permanence.
 - **Import d'Opera GX** : favoris, accès rapide, historique, mots de passe, sessions, données de sites, onglets ouverts et saisie automatique.
 - **Vidéo en PiP avec sous-titres et boutons** : la petite fenêtre reprend tout le lecteur du site et reste au premier plan, même quand ce lecteur vient d'un autre site (Vidmoly, VOE…). Bouton dans la barre d'outils ou Alt+P.
 - **Anti-pub intégré**, sans extension : les listes et les scripts d'uBlock Origin, exécutés par un moteur en Rust.

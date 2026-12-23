@@ -14,7 +14,7 @@ impl App {
         // picture-in-picture.
         if let Some(tab) = self.tabs.get(self.active) {
             if let Some(view) = &tab.view {
-                view.set_low_memory(minimized && !tab.pip);
+                view.set_low_memory(minimized && !tab.pip && !tab.kept);
             }
         }
         self.layout_views();
@@ -39,6 +39,7 @@ impl App {
         self.last_tick_ms = now;
         self.update_filters_if_due();
         self.update_if_due();
+        self.load_kept_tabs();
         self.give_up_on_https();
         self.watch_leaks_if_due();
         self.watch_animes_if_due();

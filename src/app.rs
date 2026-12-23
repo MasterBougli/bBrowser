@@ -49,6 +49,7 @@ mod history;
 mod https_first;
 mod import_opera;
 mod import_page;
+mod kept_tabs;
 mod leaks;
 mod mcp_calls;
 mod memory_policy;
@@ -492,6 +493,10 @@ struct Tab {
     pip: bool,
     /// The user muted the tab; outlives its WebView, like its URL.
     muted: bool,
+    /// The user wants it running at all times: never frozen nor unloaded.
+    kept: bool,
+    /// When it was last loaded for that reason alone.
+    kept_loaded_ms: Option<u64>,
     /// Its page was http and is being asked for over https.
     https_try: Option<https_first::HttpsTry>,
     /// Its page has no https, and the user has not said yet whether to open it.
@@ -523,6 +528,8 @@ impl Tab {
             audible: false,
             pip: false,
             muted: false,
+            kept: false,
+            kept_loaded_ms: None,
             https_try: None,
             http_warning: None,
             darkened: false,

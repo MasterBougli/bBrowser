@@ -72,14 +72,14 @@ impl App {
     }
 
     /// With no window there is nothing to keep pages for, except those that play something, hold
-    /// text not sent yet, or are downloading.
+    /// text not sent yet, are downloading, or are to be left running.
     fn release_hidden_tabs(&mut self) {
         if !self.downloads_running.is_empty() {
             return;
         }
         for idx in 0..self.tabs.len() {
             let tab = &self.tabs[idx];
-            if tab.private || tab.unsaved || (tab.audible && !tab.muted) || self.holds_pip(tab.id) {
+            if tab.kept || tab.private || tab.unsaved || (tab.audible && !tab.muted) || self.holds_pip(tab.id) {
                 continue;
             }
             self.tabs[idx].drop_view();

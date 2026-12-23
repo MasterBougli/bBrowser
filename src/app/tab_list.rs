@@ -137,7 +137,7 @@ impl App {
         let tab = self.tabs.remove(idx);
         log!("tab {}: closed ({})", tab.id, tab.site());
         if !tab.url.is_empty() && !tab.private {
-            self.closed.push(SessionTab { url: tab.url.clone(), title: tab.title.clone(), pinned: tab.pinned });
+            self.closed.push(SessionTab { url: tab.url.clone(), title: tab.title.clone(), pinned: tab.pinned, kept: tab.kept });
             if self.closed.len() > 25 {
                 self.closed.remove(0);
             }

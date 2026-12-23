@@ -6,7 +6,7 @@ impl App {
     pub(super) fn tab_context_menu(&mut self, idx: usize) {
         let Some(tab) = self.tabs.get(idx) else { return };
         let pinned = tab.pinned;
-        let (id, releasable) = (tab.id, idx != self.active && tab.view.is_some() && !tab.creating);
+        let (id, releasable) = (tab.id, idx != self.active && tab.view.is_some() && !tab.creating && !tab.kept);
         // The size the measurement put on this tab, so the user can see what releasing it buys.
         let release = match (tab.bytes >> 20, tab.unsaved) {
             (0, false) => tr!("unload_tab").to_string(),
@@ -21,6 +21,13 @@ impl App {
             MenuItem::entry(10, tr!("new_private_tab")),
             MenuItem::entry(3, tr!("reload")),
             MenuItem::entry(12, if tab.muted { tr!("unmute_tab") } else { tr!("mute_tab") }),
+            MenuItem::Entry {
+                id: 14,
+                label: tr!("keep_tab_running").into(),
+                checked: tab.kept,
+                enabled: page_of(&tab.url) == Page::Web,
+                icon: None,
+            },
             if releasable { MenuItem::entry(11, release) } else { MenuItem::disabled(release) },
             MenuItem::Separator,
             MenuItem::entry(4, tr!("move_left")),
@@ -54,6 +61,7 @@ impl App {
                 self.refresh_status();
             }
             12 => self.toggle_mute(idx),
+            14 => self.toggle_kept(id),
             13 if idx == self.active => self.toggle_split(),
             13 => self.toggle_split_with(idx),
             _ => {}

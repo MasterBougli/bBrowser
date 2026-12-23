@@ -310,6 +310,7 @@ impl App {
                 if let Some(t) = self.closed.pop() {
                     let idx = self.insert_tab(self.active + 1, t.url, t.title, None);
                     self.tabs[idx].pinned = t.pinned;
+                    self.tabs[idx].kept = t.kept;
                     self.activate(idx);
                 }
             }

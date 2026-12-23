@@ -44,6 +44,8 @@ pub struct TabSnapshot {
     pub unsaved: bool,
     /// Playing sound that is not muted. Not even frozen: freezing stops the sound.
     pub audible: bool,
+    /// The user asked for it to keep running: neither frozen nor discarded, whatever the memory.
+    pub kept: bool,
     /// Last time (ms) this tab was the active tab.
     pub last_active_ms: u64,
     /// Memory of the renderer processes running this tab; 0 when unknown.
@@ -52,9 +54,9 @@ pub struct TabSnapshot {
 
 impl TabSnapshot {
     /// Discarding would lose something the user can't get back by reloading — a half-written
-    /// comment, the music — so, as in Chrome, these tabs are only ever frozen.
+    /// comment, the music — so, as in Chrome, these tabs are only ever frozen — or the user asked for the tab to be left alone.
     fn keep_loaded(&self) -> bool {
-        self.pinned || self.unsaved || self.audible
+        self.kept || self.pinned || self.unsaved || self.audible
     }
 }
 
@@ -126,7 +128,7 @@ pub fn plan(tabs: &[TabSnapshot], now_ms: u64, memory: Option<MemoryState>, poli
     for t in &background {
         if !t.keep_loaded() && idle(t) >= policy.discard_after_ms {
             discard(t, &mut actions, &mut discarded);
-        } else if t.residency == Residency::Live && !t.audible && idle(t) >= policy.suspend_after_ms {
+        } else if t.residency == Residency::Live && !t.audible && !t.kept && idle(t) >= policy.suspend_after_ms {
             actions.push(Action::Suspend(t.id));
         }
     }
@@ -196,7 +198,7 @@ mod tests {
     }
 
     fn tab(id: TabId, residency: Residency, active: bool, last_active_ms: u64) -> TabSnapshot {
-        TabSnapshot { id, residency, active, pinned: false, unsaved: false, audible: false, last_active_ms, bytes: 0 }
+        TabSnapshot { id, residency, active, pinned: false, unsaved: false, audible: false, kept: false, last_active_ms, bytes: 0 }
     }
 
     fn browser(bytes: u64) -> Option<MemoryState> {
@@ -328,6 +330,17 @@ mod tests {
             Action::Suspend(2),
             Action::Discard(4)
         ]);
+    }
+
+    #[test]
+    fn a_kept_tab_is_neither_frozen_nor_discarded() {
+        let now = 100 * MIN;
+        let kept = TabSnapshot { kept: true, bytes: 900 * MB, ..tab(2, Live, false, 0) };
+        let tabs = [tab(1, Live, true, now), kept, tab(3, Live, false, now - 10 * MIN)];
+        let strict = Policy { max_live: 1, ..policy() };
+        for memory in [None, system_free(MB), browser(u64::MAX)] {
+            assert_eq!(plan(&tabs, now, memory, &strict), vec![Action::Discard(3)]);
+        }
     }
 
     #[test]

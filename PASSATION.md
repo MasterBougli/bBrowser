@@ -97,6 +97,10 @@ Vidmoly, VOE et les autres lecteurs d'Anime-Sama sont la page d'un autre site da
 
 Une version téléchargée arrêtait toute recherche jusqu'au redémarrage. Maintenant le bouton reste, et la recherche des 6 heures continue : une version plus récente remplace celle qui attend, et un téléchargement raté la laisse en place. Essai : `tools/essais/fonctions/maj-suivante.mjs` (version debug).
 
+### Ajouté après la 0.3.2 : garder un onglet toujours actif
+
+Clic droit sur un onglet, « Ne jamais mettre en pause ni décharger » (`src/app/kept_tabs.rs`, champ `kept`). L'onglet échappe au gel, au déchargement, aux limites de mémoire et à la fermeture près de l'horloge. Il est noté dans la session, se charge seul au démarrage une fois l'onglet affiché prêt, et revient seul après un plantage, au plus une fois par minute. Il compte dans le nombre d'onglets gardés en mémoire, comme un onglet épinglé. Sans `IntensiveWakeUpThrottling` désactivé (`src/config.rs`), le moteur ne laissait plus une page cachée travailler qu'une fois par minute après 5 minutes ; mesuré avec `LONG=1`. Essai : `tools/essais/fonctions/onglet-garde.mjs`.
+
 ### Signer une version
 
 But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La clé ne doit donc **jamais** être sur GitHub, même en secret. Elle reste dans le magasin de clés Windows de l'utilisateur, qui confirme chaque signature. Tant que `assets/update-key.txt` est vide, rien n'est exigé.
