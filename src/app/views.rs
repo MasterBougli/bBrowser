@@ -136,7 +136,8 @@ impl App {
 
     pub(super) fn web_shown(&self) -> bool {
         let warns = self.tabs.get(self.active).is_some_and(|t| t.http_warning.is_some());
-        self.page() == Page::Web && !warns && !self.suggestions_open && !self.minimized && !self.in_tray
+        let lent = self.tabs.get(self.active).is_some_and(|t| self.lent_to(t.id).is_some());
+        self.page() == Page::Web && !warns && !lent && !self.suggestions_open && !self.minimized && !self.in_tray
     }
 
     /// Shows the active tab's WebView over the page area (or hides it when a Slint page or the
@@ -144,11 +145,18 @@ impl App {
     pub(super) fn layout_views(&mut self) {
         let show = self.web_shown();
         self.sync_http_warning();
+        self.ui.set_pip_elsewhere(self.tabs.get(self.active).is_some_and(|t| self.lent_to(t.id).is_some()));
         let (bounds, beside) = self.split_bounds();
         let mut active_controller = None;
         let window_gone = self.minimized || self.in_tray;
         for (i, tab) in self.tabs.iter().enumerate() {
             let Some(view) = &tab.view else { continue };
+            if let Some(pip) = self.lent_to(tab.id) {
+                view.set_parent(pip.hwnd);
+                pip.lay_out();
+                view.set_visible(true);
+                continue;
+            }
             // The engine takes a page for hidden when its window is minimized, and stops drawing the
             // video. The page whose player is in the small window waits there instead, out of sight.
             if let Some(pip) = self.pip_window_of(tab.id).filter(|_| window_gone) {

@@ -1,0 +1,34 @@
+// Shown in place of a page that is in the small picture-in-picture window.
+
+import { T } from "text.slint";
+import { PillButton } from "../controls.slint";
+import { Theme } from "../theme.slint";
+
+export component PipElsewherePage inherits Rectangle {
+    callback back();
+
+    background: Theme.page;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 16px;
+        Text {
+            text: T.pip-elsewhere;
+            font-size: 15px;
+            color: Theme.dim;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            PillButton {
+                text: T.pip-bring-back;
+                primary: true;
+                clicked => {
+                    root.back();
+                }
+            }
+        }
+    }
+}

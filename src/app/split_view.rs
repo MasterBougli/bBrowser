@@ -62,7 +62,7 @@ impl App {
             _ => return None,
         };
         let idx = self.index_of(other)?;
-        let usual = active.http_warning.is_none() && self.tabs[idx].http_warning.is_none();
+        let usual = [active, &self.tabs[idx]].iter().all(|t| t.http_warning.is_none() && self.lent_to(t.id).is_none());
         (usual && self.can_split(self.active) && self.can_split(idx)).then_some(idx)
     }
 

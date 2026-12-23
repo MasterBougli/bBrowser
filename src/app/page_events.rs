@@ -164,6 +164,7 @@ impl App {
                 self.tabs[idx].audible = playing;
                 self.refresh_tabs();
             }
+            EngineEvent::PipStrip(used) => self.on_pip_strip(id, used),
             EngineEvent::Zoom(factor) => {
                 trace!("tab {id}: zoom {factor}");
                 self.set_site_zoom(idx, factor);
@@ -171,7 +172,8 @@ impl App {
             EngineEvent::FullScreen(on) => {
                 debug!("tab {id}: page full screen {on}");
                 // A background tab's video must not take over the window.
-                if idx == self.active {
+                // Nor must one that fills the small window.
+                if idx == self.active && (!on || self.lent_to(id).is_none()) {
                     self.page_fullscreen = on;
                     self.apply_fullscreen();
                 }

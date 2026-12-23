@@ -12,6 +12,7 @@ import { HistoryPage } from "pages/history.slint";
 import { ImportPage } from "pages/import.slint";
 import { NewTabPage } from "pages/new_tab.slint";
 import { HttpWarningPage } from "pages/http_warning.slint";
+import { PipElsewherePage } from "pages/pip_elsewhere.slint";
 import { PasswordsPage } from "pages/passwords.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { SplitStrip } from "split_strip.slint";
@@ -88,6 +89,8 @@ export component AppWindow inherits Window {
     in property <string> leaks-status;
     // The site without https the active tab warns about; empty when there is nothing to warn about.
     in property <string> http-warning;
+    // The active tab's page is in the small picture-in-picture window.
+    in property <bool> pip-elsewhere;
     // Two pages side by side: whether they are, which one is active, and the left one's share.
     in property <bool> split-shown;
     in property <bool> split-active-left;
@@ -975,6 +978,12 @@ export component AppWindow inherits Window {
                                 fraction <=> root.split-fraction;
                                 moved => {
                                     root.content-geometry-changed();
+                                }
+                            }
+
+                            if root.page == Page.web && root.pip-elsewhere && !root.suggestions-open: PipElsewherePage {
+                                back => {
+                                    root.command("pip");
                                 }
                             }
 

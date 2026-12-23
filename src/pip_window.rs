@@ -1,4 +1,5 @@
-//! The small window that stays above the others, in which picture-in-picture shows a site's player.
+//! The small window that stays above the others, in which picture-in-picture shows a site's player:
+//! a page made for it, or a tab's own page lent to it.
 //!
 //! No title bar: the page inside draws one that appears under the mouse. A thin border is left
 //! around the page, to resize the window by.
@@ -11,10 +12,11 @@ use windows::core::{w, Interface, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, GetStockObject, MonitorFromWindow, ScreenToClient, BLACK_BRUSH, HBRUSH, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowRect, LoadCursorW, RegisterClassW, SetWindowPos,
-    HMENU, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCLIENT, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_TOPMOST, IDC_ARROW,
-    MINMAXINFO, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_SHOWWINDOW, WM_CLOSE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCHITTEST,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetCursorPos, GetWindowRect, LoadCursorW, PostMessageW, RegisterClassW, SetWindowPos,
+    HMENU, HTBOTTOM, HTCAPTION, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCLIENT, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_TOPMOST, IDC_ARROW,
+    MINMAXINFO, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_SHOWWINDOW, WM_CLOSE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCHITTEST, WM_NCLBUTTONDOWN,
     WM_SIZE, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_THICKFRAME,
 };
 
@@ -45,6 +47,8 @@ type Listener = fn(PipEvent);
 
 thread_local! {
     static CONTROLLER: RefCell<Option<ICoreWebView2Controller>> = const { RefCell::new(None) };
+    /// The page shown is a tab's, which goes on without this window.
+    static LENT: Cell<bool> = const { Cell::new(false) };
     static LISTENER: Cell<Option<Listener>> = const { Cell::new(None) };
 }
 
@@ -104,8 +108,32 @@ impl PipWindow {
             )?;
             core
         };
+        LENT.set(false);
         CONTROLLER.with(|c| *c.borrow_mut() = Some(controller));
         Ok(core)
+    }
+
+    /// Shows a tab's own page. Its caller puts it in this window, and back in the main one at the end.
+    pub fn borrow_page(&self, controller: ICoreWebView2Controller) {
+        LENT.set(true);
+        CONTROLLER.with(|c| *c.borrow_mut() = Some(controller));
+    }
+
+    /// Gives the page the window's whole area again.
+    pub fn lay_out(&self) {
+        lay_out(self.hwnd);
+    }
+
+    /// The mouse button went down on the strip of a lent page: the window follows the mouse from now on.
+    pub fn start_move(&self) {
+        let mut p = POINT::default();
+        unsafe {
+            let _ = GetCursorPos(&mut p);
+            let _ = ReleaseCapture();
+            let at = LPARAM(((p.y as u16 as isize) << 16) | p.x as u16 as isize);
+            // Posted: Windows moves the window from its own loop, until the button is released.
+            let _ = PostMessageW(Some(self.hwnd), WM_NCLBUTTONDOWN, WPARAM(HTCAPTION as usize), at);
+        }
     }
 
     /// Shows the window without taking the keyboard from the current one.
@@ -144,7 +172,7 @@ impl Drop for PipWindow {
     fn drop(&mut self) {
         let controller = CONTROLLER.with(|c| c.borrow_mut().take());
         unsafe {
-            if let Some(controller) = controller {
+            if let Some(controller) = controller.filter(|_| !LENT.get()) {
                 let _ = controller.Close();
             }
             let _ = DestroyWindow(self.hwnd);

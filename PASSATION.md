@@ -85,6 +85,14 @@ Essayé en vrai avec les scripts de `tools/essais/fonctions`, sauf mention contr
 - **On prévient** pour un animé commencé ou marqué vu, dans la langue regardée, si l'épisode n'est pas déjà vu ; et pour l'épisode 1 de la saison 1 d'un animé inconnu, dans une langue que l'utilisateur regarde. La langue vient de l'adresse, pas du drapeau de la carte, parfois différent.
 - **Adresses** : quand le site ne répond plus, la liste officielle est relue sur `anime-sama.pw`. Cette page cite aussi les faux sites : seuls son bouton et sa liste de domaines comptent. Une adresse officielle disparue (`.fr`, `.eu`) mène à la même page sur l'adresse en service. Les autres redirigent seules, et c'est le site qui transfère le profil.
 
+### Ajouté après la 0.3.0 : PiP des lecteurs venus d'un autre site
+
+Vidmoly, VOE et les autres lecteurs d'Anime-Sama sont la page d'un autre site dans un cadre : on ne peut ni y lire la vidéo, ni déplacer le cadre sans tout recharger. `liftFrame` (`assets/pip/toggle.js`) étale donc le cadre sur toute la page (`popover`, qui passe au-dessus de tout sans recharger), puis bBrowser met la page elle-même dans la petite fenêtre (`lend_page` dans `src/app/pip.rs`). L'onglet affiche un message pendant ce temps. `assets/pip/frame_back.js` remet la page exactement comme avant.
+
+- Un cadre compte comme lecteur s'il a le droit au plein écran et fait au moins 200 × 110 ; le plus grand gagne.
+- La fenêtre se déplace par la bande du haut, visible quand la souris y passe. Ce déplacement n'a pas été essayé avec une vraie souris.
+- Essai : `tools/essais/fonctions/pip-cadre.mjs`, ou `VRAI=<adresse d'un épisode>` pour le vrai site.
+
 ### Signer une version
 
 But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La clé ne doit donc **jamais** être sur GitHub, même en secret. Elle reste dans le magasin de clés Windows de l'utilisateur, qui confirme chaque signature. Tant que `assets/update-key.txt` est vide, rien n'est exigé.

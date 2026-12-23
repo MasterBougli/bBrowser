@@ -86,11 +86,20 @@ pub enum EngineEvent {
     FullScreen(bool),
     /// Sent as the page goes to the background: whether it holds text the user has not sent.
     UnsavedInput(bool),
+    /// The strip over a page lent to the picture-in-picture window was used.
+    PipStrip(PipStrip),
     /// The page started or stopped playing sound (true even while muted).
     Audible(bool),
     /// The page's zoom changed by Ctrl+±/wheel, or WebView2 dropped such a zoom on the next page.
     /// Never for `set_zoom`.
     Zoom(f64),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum PipStrip {
+    Move,
+    Back,
+    Close,
 }
 
 /// Reports, each time the page is hidden, whether a field the user typed into since it loaded
@@ -605,7 +614,8 @@ impl WebView {
                 &mut token,
             )?;
 
-            // Any page could send these, but all it gains is being frozen instead of discarded.
+            // Any page could send these, but all it gains is being frozen instead of discarded, or moving
+            // the small window while it is in it.
             core.add_WebMessageReceived(
                 &WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
                     let Some(args) = args else { return Ok(()) };
@@ -614,6 +624,9 @@ impl WebView {
                         match take_pwstr(message).as_str() {
                             "lb:unsaved" => post_engine(tab, EngineEvent::UnsavedInput(true)),
                             "lb:saved" => post_engine(tab, EngineEvent::UnsavedInput(false)),
+                            "lb:pip-move" => post_engine(tab, EngineEvent::PipStrip(PipStrip::Move)),
+                            "lb:pip-back" => post_engine(tab, EngineEvent::PipStrip(PipStrip::Back)),
+                            "lb:pip-close" => post_engine(tab, EngineEvent::PipStrip(PipStrip::Close)),
                             _ => {}
                         }
                     }

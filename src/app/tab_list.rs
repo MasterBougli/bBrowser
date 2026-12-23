@@ -145,6 +145,7 @@ impl App {
         let opener = tab.opener;
         self.forget_split_of(tab.id);
         drop(tab); // closes its WebView
+        self.drop_orphan_pip_window(None);
         self.session_dirty = true;
 
         if idx < self.active {

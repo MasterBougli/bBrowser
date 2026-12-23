@@ -2,18 +2,24 @@
 //!
 //! The full window is ours (`pip_window`) and holds the site's whole player, subtitles included.
 //! Where a site or a video does not allow that, the engine's own window shows the picture alone.
+//! A player that comes from another site, in a frame, takes its whole tab along: the page itself goes
+//! in our window, with the player spread over it.
 
 use super::*;
 use crate::pip_window::{PipEvent, PipWindow};
+use crate::webview::PipStrip;
 
 /// The full window, and the tab whose player it shows.
 pub(super) struct FullPip {
     tab: TabId,
     window: PipWindow,
     aspect: f64,
+    /// The tab's own page is in the window.
+    lent: bool,
 }
 
 const CLOSE: &str = "window.documentPictureInPicture?.window?.close()";
+const FRAME_BACK: &str = include_str!("../../assets/pip/frame_back.js");
 
 fn toggle_script(full: bool, lower_quality: bool) -> String {
     let options = serde_json::json!({ "full": full, "lowerQuality": lower_quality, "back": tr!("pip_back"), "close": tr!("pip_close") });
@@ -44,6 +50,9 @@ impl App {
     pub(super) fn on_pip(&mut self, id: TabId, result: String) {
         self.pip_asked = None;
         let Some(idx) = self.index_of(id) else { return };
+        if let Some(aspect) = result.strip_prefix("frame:") {
+            return self.lend_page(idx, aspect.parse().unwrap_or(16.0 / 9.0));
+        }
         self.tabs[idx].pip = result == "on";
         match result.as_str() {
             "on" => self.set_status(tr!("picture_picture_switch_tabs_freely")),
@@ -58,6 +67,52 @@ impl App {
                     self.set_status(tr!("picture_picture_could_not_open"));
                 }
             }
+        }
+    }
+
+    /// Puts the tab's page itself in the small window: its player already covers it.
+    fn lend_page(&mut self, idx: usize, aspect: f64) {
+        let (Some(main), Some(view)) = (self.hwnd, &self.tabs[idx].view) else { return };
+        let window = match PipWindow::new(|event| post(Event::PipWindow(event))) {
+            Ok(window) => window,
+            Err(e) => {
+                log!("cannot create the picture-in-picture window: {e}");
+                view.execute_script(FRAME_BACK, |_| {});
+                return self.set_status(tr!("picture_picture_could_not_open"));
+            }
+        };
+        window.borrow_page(view.controller.clone());
+        let id = self.tabs[idx].id;
+        self.tabs[idx].pip = true;
+        self.pip_window = Some(FullPip { tab: id, window, aspect, lent: true });
+        self.layout_views();
+        if let Some(pip) = &self.pip_window {
+            pip.window.show(self.cfg.pip_place, aspect, main);
+        }
+        self.set_status(tr!("picture_picture_switch_tabs_freely"));
+    }
+
+    /// The small window, if it holds this tab's own page.
+    pub(super) fn lent_to(&self, id: TabId) -> Option<&PipWindow> {
+        self.pip_window.as_ref().filter(|p| p.lent && p.tab == id).map(|p| &p.window)
+    }
+
+    pub(super) fn on_pip_strip(&mut self, id: TabId, used: PipStrip) {
+        let Some(window) = self.lent_to(id) else { return };
+        match used {
+            PipStrip::Move => window.start_move(),
+            PipStrip::Close => self.close_pip_window(id),
+            PipStrip::Back => {
+                self.close_pip_window(id);
+                self.on_pip_back(id);
+            }
+        }
+    }
+
+    fn on_pip_back(&mut self, id: TabId) {
+        self.show_window();
+        if let Some(idx) = self.index_of(id) {
+            self.activate(idx);
         }
     }
 
@@ -77,7 +132,7 @@ impl App {
             }
         };
         let hwnd = window.hwnd;
-        self.pip_window = Some(FullPip { tab, window, aspect: req.aspect.unwrap_or(16.0 / 9.0) });
+        self.pip_window = Some(FullPip { tab, window, aspect: req.aspect.unwrap_or(16.0 / 9.0), lent: false });
         let pending = Rc::new(RefCell::new(Some(req)));
         let request = pending.clone();
         let started = webview::create_controller(&env, hwnd, self.tabs[idx].private, move |result| {
@@ -118,12 +173,7 @@ impl App {
         match event {
             PipEvent::CloseAsked => self.close_pip_window(tab),
             PipEvent::Closed => self.forget_pip_window(),
-            PipEvent::Back => {
-                self.show_window();
-                if let Some(idx) = self.index_of(tab) {
-                    self.activate(idx);
-                }
-            }
+            PipEvent::Back => self.on_pip_back(tab),
         }
     }
 
@@ -132,7 +182,12 @@ impl App {
         if self.pip_window.as_ref().is_none_or(|p| p.tab != id) {
             return;
         }
+        let lent = self.lent_to(id).is_some();
         match self.index_of(id).and_then(|i| self.tabs[i].view.as_ref()) {
+            Some(view) if lent => {
+                view.execute_script(FRAME_BACK, |_| {});
+                self.forget_pip_window();
+            }
             Some(view) => view.execute_script(CLOSE, |_| {}),
             None => self.forget_pip_window(),
         }
