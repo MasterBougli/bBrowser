@@ -105,10 +105,19 @@ Clic droit sur un onglet, « Ne jamais mettre en pause ni décharger » (`src/ap
 
 `assets/filters/scriptlets.json` refait avec `tools/scriptlets.mjs`. Une seule fonction change depuis la 1.78.0, `trap-property-access.fn` : elle appelait les propriétés natives sans leur objet, donc une valeur écrite par la page était perdue. La version des scripts est notée dans le README.
 
+### Publié dans la 0.3.6 : le mur anti-pub de YouTube
+Le grand message « Les bloqueurs de publicité ne respectent pas les conditions d'utilisation ». Pour certains comptes, la réponse du serveur est bonne mais porte ce message en réserve (`auxiliaryUi.messageRenderers.bkaEnforcementMessageViewModel`). La page fait alors une série de tests ; **un seul** qui voit le bloqueur suffit à couper la vidéo. Lu dans le code de YouTube, puis mesuré : trois tests nous voyaient dans la 0.3.5, plus aucun maintenant.
+- **Fausse réponse relue** (`j.s_`, `f.i_`) : elle doit ressortir avec ses pubs. `ads.js` empêche les règles d'uBlock de changer `JSON.parse` (les vraies réponses sont déjà corrigées par nous) et `start.js` ne touche plus aux réponses `data:`.
+- **Faux blocs de pub** (`e.h_`) : un `<div id="player-ads">` vide doit rester visible. Ne jamais cacher `#player-ads` ou `#masthead-ad` sans leur parent.
+- **Demande d'identifiant de pub** (`b.f_`, seulement dans le rapport à YouTube) : la réponse vide d'uBlock était refusée par le moteur à cause de `Access-Control-Allow-Origin: *`. `filters::allowed_reader` nomme le site ; vaut pour tous les sites.
+- **Une pub qui passe** va à x2 et non plus x16, et « Ignorer » n'est plus cliqué à sa place : le lecteur donne l'alarme pour une pub finie en moins de 40 % de sa durée, et pour un clic qui ne vient pas d'une main.
+- **Pas vérifié avec un vrai compte** : le mur est ajouté aux réponses par l'essai. `tools/essais/fonctions/youtube-mur.mjs` allume tous les tests de YouTube et affiche chacun (0 = bloqueur vu) : à relancer en premier si le mur revient.
+- Si le mur revient alors que tout est à 1 : chercher `m.p_` et `onAbnormalityDetected` dans le lecteur (le serveur annonce une pub que la réponse n'a plus). Une seule alarme marque la page jusqu'au rechargement. Sans compte, rien ne l'écoute.
+
 ### Publié dans la 0.3.5 : YouTube contre les bloqueurs
 
 - **Le refus reste affiché** : quand YouTube refuse une vidéo à cause de l'anti-pub, les règles d'uBlock la redemandent autrement et elle joue, mais la page garde son message noir par-dessus. `assets/youtube/ads.js` montre l'image dès que le temps de la vidéo avance ; une vidéo vraiment refusée garde son message.
-- **Une pub qui passe quand même** va à x16, la vitesse la plus haute que le moteur accepte. L'ancien saut vers la fin était pire que rien : YouTube répond par 7 secondes de noir et une autre pub. Mesuré sur une vraie pub de 20 secondes : 3,9 secondes, chargement compris.
+- **Une pub qui passe quand même** allait à x16, la vitesse la plus haute que le moteur accepte (x2 depuis la 0.3.6). L'ancien saut vers la fin était pire que rien : YouTube répond par 7 secondes de noir et une autre pub. Mesuré sur une vraie pub de 20 secondes : 3,9 secondes, chargement compris.
 - **Jamais vu en vrai avec un compte** : sans compte, YouTube n'a refusé aucune vidéo, le refus est donc simulé. Essai : `tools/essais/fonctions/youtube-refus.mjs`.
 - Pour un essai sur YouTube : `Network.enable` avant `setBypassServiceWorker`, sinon la page vient de la réserve du site et rien n'est intercepté ; et refuser les cookies d'avance, sinon la vidéo se met en pause derrière leur fenêtre.
 
@@ -122,7 +131,7 @@ But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La 
 
 Limite connue : quand bBrowser ne peut pas remplacer son programme (dossier protégé), il renvoie vers la page de téléchargement sans avoir contrôlé la signature.
 
-Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, **0.3.1**, **0.3.2**, **0.3.3**, **0.3.4**, puis **0.3.5** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.6`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, **0.3.1**, **0.3.2**, **0.3.3**, **0.3.4**, **0.3.5**, puis **0.3.6** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.7`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 

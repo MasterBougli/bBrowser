@@ -140,6 +140,17 @@ fn data_url(url: &str) -> Option<Verdict> {
     Some(Verdict::Replace { mime: mime.into(), body })
 }
 
+/// The headers that let the page read a stand-in. A request made with cookies is only satisfied when the answer
+/// names its site: with "*" it fails, and a page that looks for an ad blocker notices.
+pub fn allowed_reader(kind: &str, referrer: &str) -> String {
+    let site = referrer.split('/').take(3).collect::<Vec<_>>().join("/");
+    if kind == "xhr" && site.starts_with("http") {
+        format!("Access-Control-Allow-Origin: {site}\r\nAccess-Control-Allow-Credentials: true")
+    } else {
+        "Access-Control-Allow-Origin: *".into()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,6 +160,14 @@ mod tests {
         engine.deserialize(&compile([(rules.to_string(), trusted)])).unwrap();
         engine.use_resources(resources());
         Filters { file: PathBuf::new(), engine: RefCell::new(Some(engine)) }
+    }
+
+    #[test]
+    fn a_stand_in_names_the_site_that_asked() {
+        let named = allowed_reader("xhr", "https://www.youtube.com/watch?v=x");
+        assert_eq!(named, "Access-Control-Allow-Origin: https://www.youtube.com\r\nAccess-Control-Allow-Credentials: true");
+        assert_eq!(allowed_reader("xhr", ""), "Access-Control-Allow-Origin: *");
+        assert_eq!(allowed_reader("script", "https://www.youtube.com/"), "Access-Control-Allow-Origin: *");
     }
 
     #[test]

@@ -43,7 +43,8 @@ window.fetch = new Proxy(window.fetch, {
   async apply(fetch, self, args) {
     const response = await Reflect.apply(fetch, self, args);
     const list = changesFor(addressOf(args[0]));
-    if (!response.ok || !list.length) return response;
+    // YouTube reads made-up answers (`data:`) to see whether they come back changed: only real ones are edited.
+    if (!response.ok || !list.length || !/^https?:/.test(response.url)) return response;
     const { status, statusText, headers, url } = response;
     const edited = new Response(edit(list, await response.text()), { status, statusText, headers });
     Object.defineProperty(edited, "url", { value: url });

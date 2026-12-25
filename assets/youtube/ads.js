@@ -5,20 +5,25 @@ onGlobal("ytInitialPlayerResponse", (video) => AD_FIELDS.forEach((field) => dele
 onAnswer(/\/youtubei\/v1\/(player|get_watch)|\/playlist\?list=|\/watch\?[tv]=/, (text) =>
   text.replace(/"(adPlacements|adSlots|playerAds)"/g, '"no_ads"'));
 
+// YouTube looks for an ad blocker, and with some accounts one hit is enough to stop the video. Two of its baits:
+// a made-up answer must come out of `JSON.parse` with its ads, so the lists' rules do not get to change that function
+// (the real answers are edited above), and an empty `<div id="player-ads">` must stay visible, hence the parents below.
+const { parse } = JSON;
+Object.defineProperty(JSON, "parse", { configurable: true, get: () => parse, set() {} });
+
 addStyle("ads", `
   ytd-ad-slot-renderer, ytd-rich-item-renderer:has(ytd-ad-slot-renderer), ytd-search-pyv-renderer,
-  ytd-in-feed-ad-layout-renderer, ytd-merch-shelf-renderer, ytd-companion-slot-renderer, #masthead-ad, #player-ads,
+  ytd-in-feed-ad-layout-renderer, ytd-merch-shelf-renderer, ytd-companion-slot-renderer,
+  ytd-rich-grid-renderer #masthead-ad, ytd-watch-flexy #player-ads,
   ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
   .ytd-shorts:has(> .ytd-reel-video-renderer > ytd-ad-slot-renderer), .ytp-ad-overlay-container
   { display: none !important; }`);
 
-// Should an ad get through all the same, it is played at the highest speed the engine accepts. Jumping to its end
-// is worse than nothing: YouTube answers with seconds of black and another ad. The next video gets its own speed back.
+// Should an ad get through all the same, it is played twice as fast. No more than that: the player raises the alarm
+// for an ad that is over in less than 40% of its time, and for a click on "Skip" that no hand made. Jumping to its end
+// brings seconds of black and another ad. The next video gets its own speed back.
 const hurryAd = ({ target }) => {
-  const player = target.closest?.("#movie_player.ad-showing");
-  if (!player) return;
-  if (target.playbackRate !== 16) target.playbackRate = 16;
-  player.querySelector(".ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button")?.click();
+  if (target.closest?.("#movie_player.ad-showing") && target.playbackRate !== 2) target.playbackRate = 2;
 };
 for (const step of ["loadedmetadata", "canplay", "timeupdate"]) document.addEventListener(step, hurryAd, true);
 

@@ -1,4 +1,4 @@
-// node youtube-refus.mjs : YouTube refuse la vidéo à cause de l'anti-pub (refus simulé, sans compte). Contournée, elle doit se voir ; vraiment refusée, elle doit garder son message. Une pub qui passe (simulée aussi) va à x16, et la vidéo d'après à x1.
+// node youtube-refus.mjs : YouTube refuse la vidéo à cause de l'anti-pub (refus simulé, sans compte). Contournée, elle doit se voir ; vraiment refusée, elle doit garder son message. Une pub qui passe (simulée aussi) va à x2, et la vidéo d'après à x1.
 import fs from 'node:fs'; import { failures, ok, start, until, wait } from './banc.mjs';
 const PORT = Number(process.env.PORT_ESSAIS ?? 9481), HELP = 'https://support.google.com/youtube/answer/3037019', KEY = 'var ytInitialPlayerResponse = ';
 const link = { text: 'En savoir plus', navigationEndpoint: { commandMetadata: { webCommandMetadata: { url: HELP, webPageType: 'WEB_PAGE_TYPE_UNKNOWN' } }, urlEndpoint: { url: HELP } } };
@@ -37,6 +37,6 @@ for (cut of [false, true]) {
 await send('Fetch.disable'); await send('Page.navigate', { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' });
 const speed = async (js = '') => (await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const m = document.getElementById('movie_player'), v = m?.querySelector('video'); ${js}; return v && v.currentTime > 1 ? v.playbackRate : 0; })()` })).result.value;
 ok('une vidéo se lit à x1', await until(async () => await speed() === 1, 15000, 300));
-await speed("m.classList.add('ad-showing')"); ok('une pub passe à x16', await until(async () => await speed() === 16, 3000, 100));
+await speed("m.classList.add('ad-showing')"); ok('une pub passe à x2, pas plus', await until(async () => await speed() === 2, 3000, 100));
 await speed("m.classList.remove('ad-showing'); m.loadVideoById('dQw4w9WgXcQ')"); await wait(1500); ok("la vidéo d'après revient à x1", await until(async () => await speed() === 1, 12000, 300));
 process.exit(failures() ? 1 : 0);

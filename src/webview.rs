@@ -1431,7 +1431,7 @@ fn install_blocker(
                     Verdict::Allow => return Ok(()),
                     Verdict::Block => env.CreateWebResourceResponse(None::<&IStream>, 403, &HSTRING::from("Blocked"), &HSTRING::new())?,
                     Verdict::Replace { mime, body } => {
-                        let headers = HSTRING::from(format!("Content-Type: {mime}\r\nAccess-Control-Allow-Origin: *"));
+                        let headers = HSTRING::from(format!("Content-Type: {mime}\r\n{}", crate::filters::allowed_reader(kind, &referrer)));
                         let body = windows::Win32::UI::Shell::SHCreateMemStream(Some(&body));
                         env.CreateWebResourceResponse(body.as_ref(), 200, &HSTRING::from("OK"), &headers)?
                     }
