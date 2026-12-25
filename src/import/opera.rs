@@ -137,7 +137,7 @@ pub fn read_cookies(profile: &Path, key: &Key, scratch: &Path, now: u64) -> Resu
     while let Some(row) = rows.next().map_err(err)? {
         let expires_utc: i64 = row.get(5).map_err(err)?;
         let has_expires: bool = row.get(9).map_err(err)?;
-        let expires = has_expires.then(|| expires_utc as f64 / 1e6 - super::chromium::WINDOWS_TO_UNIX_SECS as f64);
+        let expires = has_expires.then_some(expires_utc as f64 / 1e6 - super::chromium::WINDOWS_TO_UNIX_SECS as f64);
         if expires.is_some_and(|t| t <= now as f64) {
             continue;
         }
