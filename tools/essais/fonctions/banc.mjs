@@ -1,6 +1,6 @@
 // Banc d'essai : ouvre une copie de bBrowser invisible sur l’écran, la pilote, l'arrête.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process';
-export const ICI = path.dirname(new URL(import.meta.url).pathname.slice(1));
+export const ICI = path.dirname(decodeURIComponent(new URL(import.meta.url).pathname.slice(1)));
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 export const R = process.env.TEMP.replaceAll('\\', '/') + '/bbrowser-essais';
 export const S = `${R}/images`; fs.mkdirSync(S, { recursive: true });

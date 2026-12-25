@@ -1,6 +1,6 @@
 [package]
 name = "bbrowser"
-version = "0.3.4"
+version = "0.3.5"
 edition = "2021"
 description = "Navigateur Windows léger en Rust, avec import complet depuis Opera GX (Slint + WebView2)"
 license = "GPL-3.0-only"
