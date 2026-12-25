@@ -95,7 +95,7 @@ Les données sont stockées dans `%LOCALAPPDATA%\bBrowser`. Pour une version por
 
 ## Mettre à jour les scripts d'uBlock Origin
 
-Les listes se téléchargent toutes seules, tous les 4 jours. Les scripts qu'elles utilisent sont dans `assets/filters/scriptlets.json`, à refaire de temps en temps depuis un dossier d'uBlock Origin :
+Les listes se téléchargent toutes seules, tous les 4 jours. Les scripts qu'elles utilisent sont dans `assets/filters/scriptlets.json` (version actuelle : uBlock Origin 1.78.2), à refaire de temps en temps depuis un dossier d'uBlock Origin :
 
 ```powershell
 node tools/scriptlets.mjs <dossier-ublock-origin>

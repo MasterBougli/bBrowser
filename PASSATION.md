@@ -101,6 +101,10 @@ Une version téléchargée arrêtait toute recherche jusqu'au redémarrage. Main
 
 Clic droit sur un onglet, « Ne jamais mettre en pause ni décharger » (`src/app/kept_tabs.rs`, champ `kept`). L'onglet échappe au gel, au déchargement, aux limites de mémoire et à la fermeture près de l'horloge. Il est noté dans la session, se charge seul au démarrage une fois l'onglet affiché prêt, et revient seul après un plantage, au plus une fois par minute. Il compte dans le nombre d'onglets gardés en mémoire, comme un onglet épinglé. Sans `IntensiveWakeUpThrottling` désactivé (`src/config.rs`), le moteur ne laissait plus une page cachée travailler qu'une fois par minute après 5 minutes ; mesuré avec `LONG=1`. Essai : `tools/essais/fonctions/onglet-garde.mjs`.
 
+### Publié dans la 0.3.4 : scripts d'uBlock Origin 1.78.2
+
+`assets/filters/scriptlets.json` refait avec `tools/scriptlets.mjs`. Une seule fonction change depuis la 1.78.0, `trap-property-access.fn` : elle appelait les propriétés natives sans leur objet, donc une valeur écrite par la page était perdue. La version des scripts est notée dans le README.
+
 ### Signer une version
 
 But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La clé ne doit donc **jamais** être sur GitHub, même en secret. Elle reste dans le magasin de clés Windows de l'utilisateur, qui confirme chaque signature. Tant que `assets/update-key.txt` est vide, rien n'est exigé.
@@ -111,7 +115,7 @@ But : si le compte GitHub est piraté, une fausse mise à jour est refusée. La 
 
 Limite connue : quand bBrowser ne peut pas remplacer son programme (dossier protégé), il renvoie vers la page de téléchargement sans avoir contrôlé la signature.
 
-Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, **0.3.1**, **0.3.2**, puis **0.3.3** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.4`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
+Versions publiées : **0.2.0**, **0.2.1**, **0.2.2**, **0.2.3**, **0.3.0**, **0.3.1**, **0.3.2**, **0.3.3**, puis **0.3.4** (sans clé de signature). Pour en publier une autre : changer `version` dans `Cargo.toml` et `Cargo.lock`, puis pousser l'étiquette du même numéro (`v0.3.5`). Le numéro affiché dans les propriétés Windows du programme suit `Cargo.toml` (`build.rs`) ; jusqu'à la 0.2.2 il restait à 0.1.0. Le workflow refuse une étiquette différente. Demander à l'utilisateur avant.
 
 ### Version installée chez l'utilisateur
 
